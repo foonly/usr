@@ -26,7 +26,7 @@ export class usrCombatant extends Combatant {
 
 		if (!actor) {
 			ui.notifications.warn(
-				`Combatant ${this.name} has no actor associated with it.`,
+				game.i18n.format("USR.NotifyCombatantNoActor", { name: this.name }),
 			);
 			return this;
 		}
@@ -39,13 +39,21 @@ export class usrCombatant extends Combatant {
 			await this.setFlag("usr", "position", position);
 		}
 
+		const stanceLabel = game.i18n.localize(`USR.Stance${stance.capitalize()}`);
+		const flavor = diceBonus
+			? game.i18n.format("USR.CombatInitiativeFlavorBoost", {
+					stance: stanceLabel,
+					boost: diceBonus,
+				})
+			: game.i18n.format("USR.CombatInitiativeFlavor", { stance: stanceLabel });
+
 		// Use the core usrRoll function directly
 		const rollResult = await usrRoll({
 			actor: this.actor,
 			trait: "initiative",
 			difficulty: difficulty,
 			diceBonus: diceBonus,
-			flavor: `Initiative (${stance} stance)${diceBonus ? ` + ${diceBonus} Boost` : ""}`,
+			flavor,
 			createMessage: true,
 		});
 

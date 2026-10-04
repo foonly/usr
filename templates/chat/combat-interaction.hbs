@@ -44,7 +44,7 @@
 			<span class="name">{{attacker.name}}</span>
 			<span class="success-count">{{attackSuccesses}}</span>
 		</div>
-		<div class="vs">VS</div>
+		<div class="vs">{{localize "USR.CombatVersus"}}</div>
 		<div class="target">
 			<img
 				src="{{target.img}}"
@@ -67,7 +67,7 @@
 	<div class="interaction-controls">
 		<div class="defense-trigger">
 			<button class="open-defense-dialog">
-				<i class="fas fa-shield-alt"></i> Defend
+				<i class="fas fa-shield-alt"></i> {{localize "USR.Defend"}}
 			</button>
 		</div>
 	</div>
@@ -77,9 +77,12 @@
 			class="{{#if (gt netSuccesses 0)}}status-hit{{else}}status-defended{{/if}}"
 		>
 			{{#if (eq attackSuccesses 0)}}
-			<i class="fas fa-times-circle"></i> MISSED! {{else if (gt netSuccesses
-			0)}} <i class="fas fa-sword"></i> HIT! {{netSuccesses}} net successes.
-			{{else}} <i class="fas fa-shield-check"></i> DEFENDED! {{/if}}
+			<i class="fas fa-times-circle"></i> {{localize "USR.CombatMissed"}}
+			{{else if (gt netSuccesses 0)}}
+			<i class="fas fa-sword"></i> {{localize "USR.CombatHit" count=netSuccesses}}
+			{{else}}
+			<i class="fas fa-shield-check"></i> {{localize "USR.CombatDefended"}}
+			{{/if}}
 		</p>
 	</div>
 	{{/unless}}

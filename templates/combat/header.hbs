@@ -54,7 +54,7 @@
                 {{/if}}
             </strong>
             {{#if (and hasCombat combat.round)}}
-            <span class="phase-indicator">Phase {{ phase }}: {{ phaseName }}</span>
+            <span class="phase-indicator">{{ localize "USR.PhaseIndicator" phase=phase name=phaseName }}</span>
             {{/if}}
         </div>
 

@@ -41,11 +41,11 @@ export class usrCombatTracker
 		const phase = combat.getFlag("usr", "phase") || 1;
 		context.phase = phase;
 		const phaseNames = {
-			1: "Define Actions",
-			2: "Resolve Initiative",
-			3: "Resolve Combat",
+			1: "USR.PhaseDefineActions",
+			2: "USR.PhaseResolveInitiative",
+			3: "USR.PhaseResolveCombat",
 		};
-		context.phaseName = phaseNames[phase];
+		context.phaseName = game.i18n.localize(phaseNames[phase]);
 
 		// Hide active turn indicator if not in Phase 3
 		if (phase !== 3) {
@@ -72,11 +72,19 @@ export class usrCombatTracker
 						targetName = action.targetId.replace("custom:", "");
 					} else {
 						const target = combat.combatants.get(action.targetId);
-						targetName = target?.name || "Unknown Target";
+						targetName =
+							target?.name || game.i18n.localize("USR.TrackerUnknownTarget");
 					}
 				}
 
 				t.usrAction = action;
+				// Display labels for the stored stance and status ids
+				t.usrStanceLabel = action.stance
+					? game.i18n.localize(`USR.Stance${action.stance.capitalize()}`)
+					: "";
+				t.usrStatusLabel = action.status
+					? game.i18n.localize(`USR.TrackerStatus${action.status.capitalize()}`)
+					: "";
 				t.usrPosition = position;
 				t.usrPositionDots = Array.from({ length: 5 }, (_, i) => i < position);
 				t.usrTargetName = targetName;
@@ -140,18 +148,18 @@ export class usrCombatTracker
 				isCustomTarget,
 				currentPosition,
 				stances: {
-					aggressive: "Aggressive",
-					neutral: "Neutral",
-					defensive: "Defensive",
+					aggressive: game.i18n.localize("USR.StanceAggressive"),
+					neutral: game.i18n.localize("USR.StanceNeutral"),
+					defensive: game.i18n.localize("USR.StanceDefensive"),
 				},
 				types: {
-					melee: "Melee",
-					ranged: "Ranged",
+					melee: game.i18n.localize("USR.TraitMelee"),
+					ranged: game.i18n.localize("USR.TraitRanged"),
 				},
 				movements: {
-					none: "None",
-					slow: "Slow",
-					fast: "Fast",
+					none: game.i18n.localize("USR.None"),
+					slow: game.i18n.localize("USR.MovementSlow"),
+					fast: game.i18n.localize("USR.MovementFast"),
 				},
 			},
 		);
@@ -159,7 +167,9 @@ export class usrCombatTracker
 		const { DialogV2 } = foundry.applications.api;
 		const dialog = new DialogV2({
 			window: {
-				title: `Select Action for ${combatant.name}`,
+				title: game.i18n.format("USR.TrackerSelectActionTitle", {
+					name: combatant.name,
+				}),
 			},
 			position: {
 				width: 450,
@@ -169,7 +179,7 @@ export class usrCombatTracker
 			buttons: [
 				{
 					action: "save",
-					label: "Save Action",
+					label: "USR.TrackerSaveAction",
 					default: true,
 					callback: async (event, button, dialog) => {
 						const formData = new foundry.applications.ux.FormDataExtended(
@@ -177,7 +187,9 @@ export class usrCombatTracker
 						).object;
 
 						if (!formData.stance) {
-							ui.notifications.warn("You must select a stance.");
+							ui.notifications.warn(
+								game.i18n.localize("USR.NotifySelectStance"),
+							);
 							return;
 						}
 

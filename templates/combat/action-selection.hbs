@@ -61,13 +61,13 @@
             </select>
 
             <select name="targetId" class="target-id-selector" {{#if isCustomTarget}}style="display: none;"{{/if}}>
-                <option value="">-- None --</option>
+                <option value="">{{localize "USR.TrackerNoTarget"}}</option>
                 {{#each targets}}
                 <option value="{{this.id}}" {{#if (eq ../action.targetId this.id)}}selected{{/if}}>{{this.name}}</option>
                 {{/each}}
             </select>
 
-            <input type="text" name="customTarget" class="custom-target-input" {{#unless isCustomTarget}}style="display: none;"{{/unless}} value="{{action.customTargetName}}" placeholder="Custom Target...">
+            <input type="text" name="customTarget" class="custom-target-input" {{#unless isCustomTarget}}style="display: none;"{{/unless}} value="{{action.customTargetName}}" placeholder="{{localize "USR.TrackerCustomTargetPlaceholder"}}">
         </div>
     </div>
 

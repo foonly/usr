@@ -10,7 +10,7 @@
             <strong class="name">{{ name }}</strong>
 
             {{!-- Position Tracker --}}
-            <div class="position-tracker" title="Position: {{usrPosition}}/5">
+            <div class="position-tracker" title="{{localize "USR.TrackerPosition" value=usrPosition max=5}}">
                 <div class="position-dots">
                     {{#each usrPositionDots}}
                     <div class="dot {{#if this}}filled{{else}}empty{{/if}}"></div>
@@ -26,16 +26,16 @@
 
             <div class="combatant-details">
                 {{#if usrAction.revealed}}
-                <span class="stance {{ usrAction.stance }}">{{ usrAction.stance }}</span>
+                <span class="stance {{ usrAction.stance }}">{{ usrStanceLabel }}</span>
                 {{#if (ne usrAction.stance "defensive")}}
-                <i class="action-type fa-solid {{#if (eq usrAction.type "melee")}}fa-swords{{else}}fa-bow-arrow{{/if}}" title="{{ usrAction.type }}"></i>
+                <i class="action-type fa-solid {{#if (eq usrAction.type "melee")}}fa-swords{{else}}fa-bow-arrow{{/if}}" title="{{ localize (ifThen (eq usrAction.type "melee") "USR.TraitMelee" "USR.TraitRanged") }}"></i>
                 {{/if}}
                 {{#if usrTargetName}}
                 <span class="target" title="{{ usrTargetName }}">→ {{ usrTargetName }}</span>
                 {{/if}}
                 {{else}}
                 <span class="action-status {{#if hasUsrAction}}ready{{/if}}">
-                    {{#if hasUsrAction}}Ready{{else}}Deciding...{{/if}}
+                    {{#if hasUsrAction}}{{localize "USR.TrackerReady"}}{{else}}{{localize "USR.TrackerDeciding"}}{{/if}}
                 </span>
                 {{/if}}
             </div>
@@ -76,7 +76,7 @@
         <div class="token-initiative">
             {{#if (eq @root.phase 1)}}
                 {{#if hasUsrAction}}
-                <i class="fa-solid fa-check successes" title="Action Defined"></i>
+                <i class="fa-solid fa-check successes" title="{{localize "USR.TrackerActionDefined"}}"></i>
                 {{/if}}
             {{else}}
                 {{#if (and (eq @root.phase 2) isOwner (not initiative))}}
@@ -84,9 +84,9 @@
                         aria-label="{{ localize "COMBAT.InitiativeRoll" }}"
                         style="--initiative-icon: url('/icons/svg/dice-target.svg'); --initiative-icon-hover: url('/icons/svg/dice-target.svg');"></button>
                 {{else}}
-                    <span class="successes" title="Successes">{{ initiative }}</span>
+                    <span class="successes" title="{{localize "USR.TrackerSuccesses"}}">{{ initiative }}</span>
                     {{#if usrAction.status}}
-                    <span class="status {{ usrAction.status }}">{{ usrAction.status }}</span>
+                    <span class="status {{ usrAction.status }}">{{ usrStatusLabel }}</span>
                     {{/if}}
                 {{/if}}
             {{/if}}

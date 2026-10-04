@@ -151,7 +151,7 @@ export class usrActor extends Actor {
 		if (modifier < -9) {
 			modifierText = "X";
 		} else if (modifier > -1) {
-			modifierText = "None";
+			modifierText = game.i18n.localize("USR.None");
 		}
 
 		systemData.damage = {

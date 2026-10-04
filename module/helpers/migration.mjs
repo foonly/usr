@@ -32,7 +32,7 @@ export function needsMigration() {
  */
 export async function migrateWorld() {
 	ui.notifications.info(
-		`Migrating USR System data to version ${MIGRATION_VERSION}...`,
+		game.i18n.format("USR.MigrationStart", { version: MIGRATION_VERSION }),
 	);
 	console.log(`USR | Starting migration to ${MIGRATION_VERSION}`);
 
@@ -71,13 +71,13 @@ export async function migrateWorld() {
 
 	if (failures > 0) {
 		ui.notifications.error(
-			`USR System migration failed for ${failures} document(s). See the console for details. It will be retried on the next load.`,
+			game.i18n.format("USR.MigrationFailed", { count: failures }),
 			{ permanent: true },
 		);
 		return false;
 	}
 
 	console.log("USR | System migration complete!");
-	ui.notifications.info("USR System migration complete!");
+	ui.notifications.info(game.i18n.localize("USR.MigrationComplete"));
 	return true;
 }

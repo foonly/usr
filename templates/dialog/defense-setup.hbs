@@ -1,33 +1,33 @@
 <div class="usr defense-dialog-content">
     <div class="dialog-header">
-        <p><strong>{{attacker.name}}</strong> is attacking with <strong>{{item.name}}</strong>!</p>
-        <p>Attack Successes: <span class="success-count">{{attackSuccesses}}</span></p>
+        <p>{{{attackingText}}}</p>
+        <p>{{localize "USR.DefenseAttackSuccesses"}}: <span class="success-count">{{attackSuccesses}}</span></p>
     </div>
 
     {{#if target.inCombat}}
     <section class="dialog-section">
-        <header class="section-header">Action Type</header>
+        <header class="section-header">{{localize "USR.ActionType"}}</header>
         <div class="button-group action-type">
             <label class="button-label {{#if target.acted}}disabled{{/if}}">
                 <input type="radio" name="actionType" value="main" {{#if target.acted}}disabled{{else}}checked{{/if}}>
-                <span>Main Action</span>
+                <span>{{localize "USR.DefenseMainAction"}}</span>
             </label>
             <label class="button-label {{#unless target.position}}{{#unless (eq target.stance "defensive")}}disabled{{/unless}}{{/unless}}">
                 <input type="radio" name="actionType" value="extra" {{#if (or target.acted (eq target.stance "defensive"))}}checked{{/if}} {{#unless target.position}}{{#unless (eq target.stance "defensive")}}disabled{{/unless}}{{/unless}}>
-                <span>Extra Action {{#unless (eq target.stance "defensive")}}(1 Pos){{/unless}}</span>
+                <span>{{#if (eq target.stance "defensive")}}{{localize "USR.DefenseExtraAction"}}{{else}}{{localize "USR.DefenseExtraActionCost"}}{{/if}}</span>
             </label>
         </div>
     </section>
 
     <section class="dialog-section">
-        <header class="section-header">Position Boost (+Dice)</header>
+        <header class="section-header">{{localize "USR.DefensePositionBoost"}}</header>
         <div class="boost-options">
             <div class="position-slider">
                 <input type="range" name="boostDice" class="boost-dice-slider" value="0" min="0" max="{{target.position}}" step="1">
                 <div class="slider-labels">
-                    <span>None</span>
+                    <span>{{localize "USR.None"}}</span>
                     <span class="boost-value">0</span>
-                    <span>Max ({{target.position}})</span>
+                    <span>{{localize "USR.DefenseBoostMax" max=target.position}}</span>
                 </div>
             </div>
         </div>
@@ -35,11 +35,11 @@
     {{/if}}
 
     <section class="dialog-section">
-        <header class="section-header">Defend With</header>
+        <header class="section-header">{{localize "USR.DefenseDefendWith"}}</header>
         <div class="select-wrapper">
             <select name="defenseItem" class="defense-item">
                 {{#each defenseWeapons}}
-                <option value="{{id}}">{{name}} (Bonus: {{defenseBonus}})</option>
+                <option value="{{id}}">{{localize "USR.DefenseWeaponOption" name=name bonus=defenseBonus}}</option>
                 {{/each}}
             </select>
         </div>

@@ -89,7 +89,7 @@ Hooks.once("init", async function () {
 
 	// Register world settings
 	game.settings.register("usr", "systemVersion", {
-		name: "System Version",
+		name: "USR.SettingSystemVersion",
 		scope: "world",
 		config: false,
 		type: String,
@@ -97,8 +97,8 @@ Hooks.once("init", async function () {
 	});
 
 	game.settings.register("usr", "worldKnowledge", {
-		name: "World Knowledge Skills",
-		hint: "Additional knowledge skills available in this world (comma separated).",
+		name: "USR.SettingWorldKnowledge",
+		hint: "USR.SettingWorldKnowledgeHint",
 		scope: "world",
 		config: true,
 		type: String,
@@ -122,7 +122,7 @@ Hooks.once("init", async function () {
 Hooks.once("ready", async function () {
 	// Register socket listener for message updates (required for non-owners to update attack messages)
 	game.socket.on("system.usr", async (request) => {
-		const updateData = SOCKET_MESSAGE_UPDATES[request?.type];
+		const updateData = SOCKET_MESSAGE_UPDATES[request?.type]?.();
 		if (!updateData) return;
 		const message = game.messages.get(request.messageId);
 		if (!message) return;
@@ -256,6 +256,11 @@ Hooks.on("renderChatMessageHTML", (message, html, data) => {
 					stance: combatant?.getFlag("usr", "action.stance") ?? "neutral",
 				},
 				defenseWeapons,
+				// Names are escaped here because the sentence is rendered as HTML.
+				attackingText: game.i18n.format("USR.DefenseAttacking", {
+					attacker: `<strong>${foundry.utils.escapeHTML(attackData.attacker.name)}</strong>`,
+					weapon: `<strong>${foundry.utils.escapeHTML(attackData.item.name)}</strong>`,
+				}),
 			};
 
 			const { DialogV2 } = foundry.applications.api;
@@ -265,13 +270,17 @@ Hooks.on("renderChatMessageHTML", (message, html, data) => {
 			);
 
 			const dialog = new DialogV2({
-				window: { title: `Select Defense for ${target.name}` },
+				window: {
+					title: game.i18n.format("USR.DefenseSelectTitle", {
+						name: target.name,
+					}),
+				},
 				content,
 				classes: ["usr", "defense-dialog"],
 				buttons: [
 					{
 						action: "defend",
-						label: "Perform Defense",
+						label: "USR.DefensePerform",
 						class: "defend",
 						default: true,
 						callback: async (event, button, dialog) => {
@@ -291,7 +300,9 @@ Hooks.on("renderChatMessageHTML", (message, html, data) => {
 							}
 
 							if (inCombat && positionCost > templateData.target.position) {
-								ui.notifications.warn("Not enough position!");
+								ui.notifications.warn(
+									game.i18n.localize("USR.NotifyNotEnoughPosition"),
+								);
 								return;
 							}
 
@@ -312,7 +323,7 @@ Hooks.on("renderChatMessageHTML", (message, html, data) => {
 									trait: "melee",
 									difficulty: difficulty - 1,
 									diceBonus: diceBonus,
-									flavor: "Defense (Unarmed)",
+									flavor: game.i18n.localize("USR.DefenseUnarmed"),
 									skipDamage: true,
 									createMessage: false,
 								});
@@ -350,7 +361,7 @@ Hooks.on("renderChatMessageHTML", (message, html, data) => {
 					},
 					{
 						action: "skip",
-						label: "Skip Defense",
+						label: "USR.DefenseSkip",
 						class: "skip",
 						callback: async (event, button, dialog) => {
 							await resolveInteraction(
@@ -397,7 +408,10 @@ Hooks.on("renderChatMessageHTML", (message, html, data) => {
 
 				// Update max label if it exists
 				const maxLabel = html.querySelector(".slider-labels span:last-child");
-				if (maxLabel) maxLabel.textContent = `Max (${currentMax})`;
+				if (maxLabel)
+					maxLabel.textContent = game.i18n.format("USR.DefenseBoostMax", {
+						max: currentMax,
+					});
 			};
 
 			if (slider) {
@@ -437,13 +451,14 @@ function isInteractionResolved(message) {
 /**
  * Chat message updates that non-owners may request through the system socket.
  * Only these fixed updates are applied, never data sent by the client.
+ * They are functions so the text is localized when the update is made.
  */
 const SOCKET_MESSAGE_UPDATES = {
-	resolveInteraction: {
+	resolveInteraction: () => ({
 		"flags.usr.attackData.resolved": true,
-		content: `<div class="usr resolved-placeholder">Combat Resolved. See result above/below.</div>`,
-	},
-	markRerolled: { "flags.usr.rollData.rerolled": true },
+		content: `<div class="usr resolved-placeholder">${game.i18n.localize("USR.CombatResolvedPlaceholder")}</div>`,
+	}),
+	markRerolled: () => ({ "flags.usr.rollData.rerolled": true }),
 };
 
 async function resolveInteraction(
@@ -479,7 +494,7 @@ async function resolveInteraction(
 	const summaryMessageData = {
 		content: updatedContent,
 		speaker: ChatMessage.getSpeaker({ actor: target }),
-		flavor: "Combat Result",
+		flavor: game.i18n.localize("USR.CombatResult"),
 		flags: {
 			usr: {
 				attackData: summaryData,
@@ -491,7 +506,7 @@ async function resolveInteraction(
 	// 2. Mark the original message as resolved. Non-owners ask the active GM
 	// (or the message author) to do it via socket.
 	if (attackMsg.isOwner) {
-		await attackMsg.update(SOCKET_MESSAGE_UPDATES.resolveInteraction);
+		await attackMsg.update(SOCKET_MESSAGE_UPDATES.resolveInteraction());
 	} else {
 		game.socket.emit("system.usr", {
 			type: "resolveInteraction",
@@ -717,7 +732,7 @@ async function createItemMacro(data, slot) {
 	// First, determine if this is a valid owned item.
 	if (!data.uuid.includes("Actor.") && !data.uuid.includes("Token.")) {
 		return ui.notifications.warn(
-			"You can only create macro buttons for owned Items",
+			game.i18n.localize("USR.MacroOwnedItemsOnly"),
 		);
 	}
 	// If it is, retrieve it based on the uuid.
@@ -757,7 +772,7 @@ function rollItemMacro(itemUuid) {
 		if (!item || !item.parent) {
 			const itemName = item?.name ?? itemUuid;
 			return ui.notifications.warn(
-				`Could not find item ${itemName}. You may need to delete and recreate this macro.`,
+				game.i18n.format("USR.MacroItemNotFound", { name: itemName }),
 			);
 		}
 

@@ -11,7 +11,7 @@
   switch ( a.dataset.action ) {
     case "create":
       return owner.createEmbeddedDocuments("ActiveEffect", [{
-        name: "New Effect",
+        name: game.i18n.localize("USR.EffectNew"),
         img: "icons/svg/aura.svg",
         origin: owner.uuid,
         "duration.rounds": li.dataset.effectType === "temporary" ? 1 : undefined,
@@ -37,17 +37,17 @@ export function prepareActiveEffectCategories(effects) {
     const categories = {
       temporary: {
         type: "temporary",
-        label: "Temporary Effects",
+        label: game.i18n.localize("USR.EffectTemporary"),
         effects: []
       },
       passive: {
         type: "passive",
-        label: "Passive Effects",
+        label: game.i18n.localize("USR.EffectPassive"),
         effects: []
       },
       inactive: {
         type: "inactive",
-        label: "Inactive Effects",
+        label: game.i18n.localize("USR.EffectInactive"),
         effects: []
       }
     };
