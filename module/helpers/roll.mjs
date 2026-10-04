@@ -18,49 +18,6 @@ export async function usrRoll(data) {
 	let roundsFired = 1;
 	let fireMode = "single";
 
-	// Rerolls reuse the rounds fired by the original attack and don't spend ammo again.
-	if (Number.isFinite(data.roundsFired)) {
-		roundsFired = data.roundsFired;
-		fireMode = data.item?.system?.fireMode ?? "single";
-	}
-	// Ammunition check and consumption for ranged attacks
-	else if (
-		data.item &&
-		data.item.type === "ranged" &&
-		data.skipDamage !== true
-	) {
-		const burstVal = data.item.system.burst ?? 0;
-		fireMode = data.item.system.fireMode ?? "single";
-
-		if (burstVal > 1) {
-			if (fireMode === "burst") {
-				const min = Math.round(burstVal * 0.5);
-				const max = Math.round(burstVal * 1.5);
-				roundsFired = Math.floor(Math.random() * (max - min + 1)) + min;
-			} else if (fireMode === "auto") {
-				const min = Math.round(burstVal * 2.0);
-				const max = Math.round(burstVal * 3.0);
-				roundsFired = Math.floor(Math.random() * (max - min + 1)) + min;
-			}
-		}
-
-		const magazine = data.item.system.magazine ?? 0;
-		if (magazine <= 0) {
-			ui.notifications.error("Magazine is empty! Reload first.");
-			// Play custom metallic click sound for empty chamber
-			game.audio.play("systems/usr/assets/sounds/gun_click.wav", {
-				volume: 0.8,
-			});
-			return { roll: null, result: null };
-		}
-
-		roundsFired = Math.min(roundsFired, magazine);
-
-		if (typeof data.item.update === "function") {
-			await data.item.update({ "system.magazine": magazine - roundsFired });
-		}
-	}
-
 	// Get values for trait and specialization if given.
 	let traitLabel = "";
 	if (data.trait) {
@@ -133,6 +90,51 @@ export async function usrRoll(data) {
 			showRoll(null, result, speaker, data.flavor);
 		}
 		return { roll: null, result };
+	}
+
+	// Ammo is only checked and spent once the roll will actually happen
+	// (not for a missing trait or an incapacitated automatic fail).
+	// Rerolls reuse the rounds fired by the original attack and don't spend ammo again.
+	if (Number.isFinite(data.roundsFired)) {
+		roundsFired = data.roundsFired;
+		fireMode = data.item?.system?.fireMode ?? "single";
+	}
+	// Ammunition check and consumption for ranged attacks
+	else if (
+		data.item &&
+		data.item.type === "ranged" &&
+		data.skipDamage !== true
+	) {
+		const burstVal = data.item.system.burst ?? 0;
+		fireMode = data.item.system.fireMode ?? "single";
+
+		if (burstVal > 1) {
+			if (fireMode === "burst") {
+				const min = Math.round(burstVal * 0.5);
+				const max = Math.round(burstVal * 1.5);
+				roundsFired = Math.floor(Math.random() * (max - min + 1)) + min;
+			} else if (fireMode === "auto") {
+				const min = Math.round(burstVal * 2.0);
+				const max = Math.round(burstVal * 3.0);
+				roundsFired = Math.floor(Math.random() * (max - min + 1)) + min;
+			}
+		}
+
+		const magazine = data.item.system.magazine ?? 0;
+		if (magazine <= 0) {
+			ui.notifications.error("Magazine is empty! Reload first.");
+			// Play custom metallic click sound for empty chamber
+			game.audio.play("systems/usr/assets/sounds/gun_click.wav", {
+				volume: 0.8,
+			});
+			return { roll: null, result: null };
+		}
+
+		roundsFired = Math.min(roundsFired, magazine);
+
+		if (typeof data.item.update === "function") {
+			await data.item.update({ "system.magazine": magazine - roundsFired });
+		}
 	}
 
 	// Combine unified general modifier with mobility modifier if rolling mobility, and add custom modifier
