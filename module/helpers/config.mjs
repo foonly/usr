@@ -24,11 +24,14 @@ usr.wounds = {
 	d: { label: "USR.LethalityDeadly", hp: 16 },
 };
 
-usr.speak = ["None", "Basic", "Good", "Advanced"];
+// Skill levels for languages and knowledge, indexed by the stored level.
+const skillLevels = ["USR.None", "USR.LevelBasic", "USR.LevelGood", "USR.LevelAdvanced"];
 
-usr.write = ["None", "Basic", "Good", "Advanced"];
+usr.speak = skillLevels;
 
-usr.knowledge = ["None", "Basic", "Good", "Advanced"];
+usr.write = skillLevels;
+
+usr.knowledge = skillLevels;
 
 usr.lethalityTypes = {
 	stun: "USR.LethalityStun",
