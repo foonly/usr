@@ -6,19 +6,17 @@ export class usrCombatTracker
 	extends foundry.applications.sidebar.tabs.CombatTracker
 {
 	/** @inheritdoc */
-	static get DEFAULT_OPTIONS() {
-		return foundry.utils.mergeObject(super.DEFAULT_OPTIONS, {
-			actions: {
-				selectAction: usrCombatTracker.#onSelectAction,
-				toggleActed: usrCombatTracker.#onToggleActed,
-				nextPhase: usrCombatTracker.#onNextPhase,
-				previousPhase: usrCombatTracker.#onPreviousPhase,
-				startTurn: usrCombatTracker.#onStartTurn,
-				increasePosition: usrCombatTracker.#onIncreasePosition,
-				decreasePosition: usrCombatTracker.#onDecreasePosition,
-			},
-		});
-	}
+	static DEFAULT_OPTIONS = {
+		actions: {
+			selectAction: usrCombatTracker.#onSelectAction,
+			toggleActed: usrCombatTracker.#onToggleActed,
+			nextPhase: usrCombatTracker.#onNextPhase,
+			previousPhase: usrCombatTracker.#onPreviousPhase,
+			startTurn: usrCombatTracker.#onStartTurn,
+			increasePosition: usrCombatTracker.#onIncreasePosition,
+			decreasePosition: usrCombatTracker.#onDecreasePosition,
+		},
+	};
 
 	/** @inheritdoc */
 	static PARTS = {
@@ -209,7 +207,6 @@ export class usrCombatTracker
 							acted: false,
 							status: null,
 						});
-						ui.combat.render();
 					},
 				},
 			],
