@@ -702,7 +702,8 @@ export class usrActorSheet extends HandlebarsApplicationMixin(ActorSheet) {
 				difficulty: Number.parseInt(dataset.rollUsr, 10),
 				trait: dataset.trait ?? "",
 				spec: dataset.spec ?? "",
-				flavor: dataset.label ?? "",
+				// data-label can contain an item name and the flavor is rendered as HTML.
+				flavor: foundry.utils.escapeHTML(dataset.label ?? ""),
 			});
 			return true;
 		} else if (dataset.roll) {
