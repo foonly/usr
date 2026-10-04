@@ -1,7 +1,3 @@
-import {
-	onManageActiveEffect,
-	prepareActiveEffectCategories,
-} from "../helpers/effects.mjs";
 import { rollChip, rollXp, usrRoll } from "../helpers/roll.mjs";
 import { addDamage, addHealingPoints, removeStun } from "../helpers/damage.mjs";
 import { TraitSheet } from "./trait-sheet.mjs";
@@ -225,7 +221,6 @@ export class usrActorSheet extends HandlebarsApplicationMixin(ActorSheet) {
 			flags: actorData.flags,
 			owner: this.actor.isOwner,
 			rollData: this.actor.getRollData(),
-			effects: prepareActiveEffectCategories(this.actor.effects),
 			documentUUID: this.actor.uuid,
 			enrichedBiography,
 			customModifier,
@@ -558,8 +553,6 @@ export class usrActorSheet extends HandlebarsApplicationMixin(ActorSheet) {
 				});
 			}
 		});
-
-		on(".effect-control", (event) => onManageActiveEffect(event, this.actor));
 
 		const toggleEmptySpecs = html.querySelector(".toggle-empty-specs");
 		if (toggleEmptySpecs) {
