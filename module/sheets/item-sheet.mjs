@@ -22,7 +22,8 @@ export class usrItemSheet extends HandlebarsApplicationMixin(ItemSheet) {
 
 	static PARTS = {
 		sheet: {
-			template: "systems/usr/templates/item/item-sheet.hbs",
+			// Replaced per item type in _configureRenderParts
+			template: "systems/usr/templates/item/item-item-sheet.hbs",
 			root: true,
 			scrollable: [".sheet-body"],
 		},

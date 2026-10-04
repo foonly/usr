@@ -21,11 +21,6 @@ export class usrActor extends Actor {
 		}
 	}
 
-	/** @override */
-	prepareBaseData() {
-		super.prepareBaseData();
-	}
-
 	/**
 	 * @override
 	 * Augment the basic actor data with additional dynamic data. Typically,
@@ -166,32 +161,6 @@ export class usrActor extends Actor {
 			resistance,
 			monitor,
 		};
-
-		// Make separate methods for each Actor type (character, npc, etc.) to keep
-		// things organized.
-		this._prepareCharacterData();
-		this._prepareNpcData();
-	}
-
-	/**
-	 * Prepare Character type specific data
-	 */
-	_prepareCharacterData() {
-		if (this.type !== "character") return;
-
-		// Make modifications to data here. For example:
-		const systemData = this.system;
-	}
-
-	/**
-	 * Prepare NPC type specific data.
-	 */
-	_prepareNpcData() {
-		if (this.type !== "npc") return;
-
-		// Make modifications to data here. For example:
-		const systemData = this.system;
-		//systemData.xp = (systemData.cr * systemData.cr) * 100;
 	}
 
 	/**

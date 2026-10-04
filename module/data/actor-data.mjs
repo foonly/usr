@@ -147,7 +147,6 @@ class BaseActorData extends foundry.abstract.TypeDataModel {
 				l: new fields.NumberField({ initial: 0, integer: true, min: 0 }),
 				x: new fields.NumberField({ initial: 0, integer: true, min: 0 }),
 				hp: new fields.NumberField({ initial: 0, integer: true, min: 0 }),
-				status: new fields.NumberField({ initial: 0, integer: true, min: 0 }),
 			}),
 			blood: new fields.SchemaField({
 				value: new fields.NumberField({ initial: 4, integer: true, min: 0 }),
@@ -155,16 +154,6 @@ class BaseActorData extends foundry.abstract.TypeDataModel {
 			bleeding: new fields.StringField({
 				initial: "none",
 				choices: ["none", "low", "medium", "high"],
-			}),
-			position: new fields.SchemaField({
-				value: new fields.NumberField({
-					initial: 4,
-					integer: true,
-					min: 0,
-					max: 5,
-				}),
-				min: new fields.NumberField({ initial: 0, integer: true }),
-				max: new fields.NumberField({ initial: 5, integer: true }),
 			}),
 			traits: new fields.SchemaField({
 				fortitude: this.traitField("USR.TraitFortitude", false),
@@ -179,12 +168,11 @@ class BaseActorData extends foundry.abstract.TypeDataModel {
 			skillTraits: new fields.ObjectField({ initial: {} }),
 			info: new fields.SchemaField({
 				fullName: new fields.StringField({ initial: "" }),
-				biography: new fields.HTMLField({ initial: "" }),
 				age: new fields.StringField({ initial: "" }),
 				height: new fields.StringField({ initial: "" }),
 				weight: new fields.StringField({ initial: "" }),
 			}),
-			biography: new fields.HTMLField({ initial: "" }), // Added because it's used in prose-mirror
+			biography: new fields.HTMLField({ initial: "" }),
 			contacts: new fields.ArrayField(
 				new fields.SchemaField({
 					name: new fields.StringField({ initial: "" }),
