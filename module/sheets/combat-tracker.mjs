@@ -53,6 +53,11 @@ export class usrCombatTracker
 		if (phase !== 3) {
 			for (const turn of context.turns || []) {
 				turn.active = false;
+				// The template styles the row from css, which core already built.
+				turn.css = (turn.css ?? "")
+					.split(" ")
+					.filter((c) => c && c !== "active")
+					.join(" ");
 			}
 		}
 
