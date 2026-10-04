@@ -210,7 +210,7 @@ export class usrActorSheet extends HandlebarsApplicationMixin(ActorSheet) {
 		const customModOptions = {
 			2: "+2",
 			1: "+1",
-			0: "None",
+			0: game.i18n.localize("USR.None"),
 			"-1": "-1",
 			"-2": "-2",
 			"-3": "-3",
@@ -259,14 +259,14 @@ export class usrActorSheet extends HandlebarsApplicationMixin(ActorSheet) {
 		context.languageList = context.system.languages.map((lang) => {
 			return {
 				name: lang.name,
-				speak: usr.speak[lang.speak],
-				write: usr.write[lang.write],
+				speak: game.i18n.localize(usr.speak[lang.speak]),
+				write: game.i18n.localize(usr.write[lang.write]),
 			};
 		});
 		context.knowledgeList = context.system.knowledge.map((know) => {
 			return {
 				name: know.name,
-				level: usr.knowledge[know.level],
+				level: game.i18n.localize(usr.knowledge[know.level]),
 				approved: know.approved,
 			};
 		});
@@ -475,9 +475,15 @@ export class usrActorSheet extends HandlebarsApplicationMixin(ActorSheet) {
 			if (!result) return;
 
 			const speaker = ChatMessage.getSpeaker({ actor });
-			const content = `Uses ${result} fate chip.`;
+			// Regular chips return their color, red chips an already localized label
+			const chip = Object.hasOwn(actor.system.chips, result)
+				? game.i18n.localize(
+						`USR.Chip${result.charAt(0).toUpperCase() + result.slice(1)}`,
+					)
+				: result;
+			const content = game.i18n.format("USR.SheetUsesChip", { chip });
 			ChatMessage.create(
-				{ content, speaker, flavor: "Fate Chip." },
+				{ content, speaker, flavor: game.i18n.localize("USR.FateChip") },
 				messageModeOptions(),
 			);
 		});
@@ -528,11 +534,11 @@ export class usrActorSheet extends HandlebarsApplicationMixin(ActorSheet) {
 
 				const needed = capacity - magazine;
 				if (needed <= 0) {
-					ui.notifications.info("Magazine is already full.");
+					ui.notifications.info(game.i18n.localize("USR.NotifyMagazineFull"));
 					return;
 				}
 				if (ammo <= 0) {
-					ui.notifications.warn("No ammunition available to reload.");
+					ui.notifications.warn(game.i18n.localize("USR.NotifyNoAmmo"));
 					return;
 				}
 
@@ -544,8 +550,11 @@ export class usrActorSheet extends HandlebarsApplicationMixin(ActorSheet) {
 
 				ChatMessage.create({
 					speaker: ChatMessage.getSpeaker({ actor: this.actor }),
-					content: `Reloaded ${foundry.utils.escapeHTML(item.name)} (+${actual} rounds).`,
-					flavor: "Weapon Reload",
+					content: game.i18n.format("USR.SheetReloadContent", {
+						name: foundry.utils.escapeHTML(item.name),
+						count: actual,
+					}),
+					flavor: game.i18n.localize("USR.SheetReloadFlavor"),
 				});
 			}
 		});
@@ -579,7 +588,7 @@ export class usrActorSheet extends HandlebarsApplicationMixin(ActorSheet) {
 		const prettyType = typeLabel.charAt(0).toUpperCase() + typeLabel.slice(1);
 
 		const itemData = {
-			name: `New ${prettyType}`,
+			name: game.i18n.localize(`USR.New${prettyType}`),
 			type: type ?? "item",
 			system: data,
 		};
@@ -635,11 +644,15 @@ export class usrActorSheet extends HandlebarsApplicationMixin(ActorSheet) {
 
 				if (dataset.rollType === "attack") {
 					// Same defensive stance penalty as weapon attacks (see usrItem#roll)
-					let flavor = `${unarmedData.name} Attack`;
+					let flavor = game.i18n.format("USR.SheetUnarmedAttack", {
+						name: unarmedData.name,
+					});
 					let diceBonus = 0;
 					if (stance === "defensive") {
 						diceBonus = -1;
-						flavor += " [Defensive Stance]";
+						flavor += ` ${game.i18n.format("USR.StanceTag", {
+							stance: game.i18n.localize("USR.StanceDefensive"),
+						})}`;
 					}
 					return usrRoll({
 						actor: this.actor,
@@ -652,15 +665,16 @@ export class usrActorSheet extends HandlebarsApplicationMixin(ActorSheet) {
 					});
 				} else if (dataset.rollType === "defend") {
 					let difficulty = 3; // Default (Neutral/Out of combat)
-					let flavor = `${unarmedData.name} (Defend)`;
+					let flavor = `${unarmedData.name} (${game.i18n.localize("USR.Defend")})`;
 					if (stance === "aggressive") difficulty = 2;
 					else if (stance === "neutral") difficulty = 3;
 					else if (stance === "defensive") difficulty = 4;
 
 					if (stance) {
-						const stanceLabel =
-							stance.charAt(0).toUpperCase() + stance.slice(1);
-						flavor += ` [${stanceLabel} Stance]`;
+						const stanceLabel = game.i18n.localize(
+							`USR.Stance${stance.charAt(0).toUpperCase() + stance.slice(1)}`,
+						);
+						flavor += ` ${game.i18n.format("USR.StanceTag", { stance: stanceLabel })}`;
 					}
 
 					return usrRoll({

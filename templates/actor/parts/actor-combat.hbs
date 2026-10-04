@@ -1,6 +1,6 @@
 <section class="combat-overview">
 	<section class="combat-weapons">
-		<h3 class="section-header">Weapons</h3>
+		<h3 class="section-header">{{localize "USR.SheetWeapons"}}</h3>
 		<div class="weapon-cards">
 			{{!-- Unarmed Attack --}}
 			<div
@@ -57,13 +57,13 @@
 					<div class="weapon-controls">
 						<a
 							class="item-control item-toggle-equipped"
-							title="Unequip"
+							title="{{localize 'USR.ItemUnequip'}}"
 							data-item-id="{{_id}}"
 							><i class="fas fa-shield-slash"></i
 						></a>
 						<a
 							class="item-control item-edit"
-							title="Edit Item"
+							title="{{localize 'USR.ItemEdit'}}"
 							data-item-id="{{_id}}"
 							><i class="fas fa-edit"></i
 						></a>
@@ -108,19 +108,19 @@
 					<div class="weapon-controls">
 						<a
 							class="item-control item-reload"
-							title="Reload Weapon"
+							title="{{localize 'USR.ItemReloadWeapon'}}"
 							data-item-id="{{_id}}"
 							><i class="fas fa-redo-alt"></i
 						></a>
 						<a
 							class="item-control item-toggle-equipped"
-							title="Unequip"
+							title="{{localize 'USR.ItemUnequip'}}"
 							data-item-id="{{_id}}"
 							><i class="fas fa-shield-slash"></i
 						></a>
 						<a
 							class="item-control item-edit"
-							title="Edit Item"
+							title="{{localize 'USR.ItemEdit'}}"
 							data-item-id="{{_id}}"
 							><i class="fas fa-edit"></i
 						></a>
@@ -136,13 +136,13 @@
 						<span class="value">{{item.system.penetration}}</span>
 					</div>
 					<div class="stat">
-						<span class="label">Mag:</span>
+						<span class="label">{{localize "USR.ItemMagazineShort"}}:</span>
 						<span class="value"
 							>{{item.system.magazine}}/{{item.system.shots}}</span
 						>
 					</div>
 					<div class="stat">
-						<span class="label">Ammo:</span>
+						<span class="label">{{localize "USR.Ammo"}}:</span>
 						<span class="value">{{item.system.ammo}}</span>
 					</div>
 					{{#if (gt item.system.burst 1)}}
@@ -170,7 +170,7 @@
 								data-trait="ranged"
 								data-spec="{{../system.specialization}}"
 								data-item-id="{{../_id}}"
-								title="{{#if (eq ../system.magazine 0)}}Magazine empty! Click to dry-fire.{{else}}Fire at this range{{/if}}"
+								title="{{#if (eq ../system.magazine 0)}}{{localize 'USR.SheetMagazineEmpty'}}{{else}}{{localize 'USR.SheetFireAtRange'}}{{/if}}"
 							>
 								<span class="range-label">{{localize label}} ({{dice}}D)</span>
 								<span class="range-value">{{value}}</span>
@@ -186,11 +186,11 @@
 								type="button"
 								class="range-roll rollable {{#if (eq ../system.magazine 0)}}empty-mag{{/if}}"
 								data-roll-usr="{{dice}}"
-								data-label="{{../name}} ({{localize label}} - Aimed)"
+								data-label="{{../name}} ({{localize 'USR.SheetRangeAimed' range=(localize label)}})"
 								data-trait="ranged"
 								data-spec="{{../system.specialization}}"
 								data-item-id="{{../_id}}"
-								title="{{#if (eq ../system.magazine 0)}}Magazine empty! Click to dry-fire.{{else}}Fire at this range{{/if}}"
+								title="{{#if (eq ../system.magazine 0)}}{{localize 'USR.SheetMagazineEmpty'}}{{else}}{{localize 'USR.SheetFireAtRange'}}{{/if}}"
 							>
 								<span class="range-label">{{localize label}} ({{dice}}D)</span>
 								<span class="range-value">{{value}}</span>
@@ -204,7 +204,7 @@
 		</div>
 	</section>
 
-	<h3 class="section-header">Damage Monitor</h3>
+	<h3 class="section-header">{{localize "USR.SheetDamageMonitor"}}</h3>
 	{{#if system.damage.monitor}}
 	<div class="damage-monitor">
 		{{#each system.damage.monitor}}
@@ -217,7 +217,7 @@
 
 	<div class="combat-summary grid grid-3col">
 		<section class="combat-card">
-			<h4 class="subsection-header">Resistance & Armor</h4>
+			<h4 class="subsection-header">{{localize "USR.SheetResistanceArmor"}}</h4>
 			<table class="damage-resistance-table">
 				<tbody>
 					{{#each system.damage.resistance as |value type|}}
@@ -232,19 +232,19 @@
 			</table>
 
 			<div class="active-coverage">
-				<span class="coverage-label">Active Coverage:</span>
+				<span class="coverage-label">{{localize "USR.SheetActiveCoverage"}}:</span>
 				<div class="coverage-zones">
 					<span class="zone {{#if system.armorCoverage.head}}covered{{/if}}"
-						>Head</span
+						>{{localize "USR.AreaHead"}}</span
 					>
 					<span class="zone {{#if system.armorCoverage.torso}}covered{{/if}}"
-						>Torso</span
+						>{{localize "USR.AreaTorso"}}</span
 					>
 					<span class="zone {{#if system.armorCoverage.arms}}covered{{/if}}"
-						>Arms</span
+						>{{localize "USR.AreaArms"}}</span
 					>
 					<span class="zone {{#if system.armorCoverage.legs}}covered{{/if}}"
-						>Legs</span
+						>{{localize "USR.AreaLegs"}}</span
 					>
 				</div>
 			</div>
@@ -262,7 +262,7 @@
 						max="{{system.blood.max}}"
 					/>
 					<span> / {{system.blood.max}}</span>
-					<a class="blood-refill" title="Refill Blood Pool"
+					<a class="blood-refill" title="{{localize 'USR.SheetRefillBloodPool'}}"
 						><i class="fas fa-sync"></i
 					></a>
 				</div>
@@ -286,14 +286,14 @@
 		</section>
 
 		<section class="combat-card">
-			<h4 class="subsection-header">Actions</h4>
+			<h4 class="subsection-header">{{localize "USR.Actions"}}</h4>
 			<div class="combat-actions">
-				<button type="button" class="add-heal">Heal (HP: {{system.health.hp}})</button>
-				<button type="button" class="remove-stun">Remove Stun</button>
-				<button type="button" class="add-damage">Take Damage</button>
+				<button type="button" class="add-heal">{{localize "USR.SheetHealHp" hp=system.health.hp}}</button>
+				<button type="button" class="remove-stun">{{localize "USR.SheetRemoveStun"}}</button>
+				<button type="button" class="add-damage">{{localize "USR.TakeDamage"}}</button>
 				{{#if (ne system.bleeding "none")}}
 				<button type="button" class="apply-bleeding">
-					<i class="fa-solid fa-droplet"></i> Apply Bleeding
+					<i class="fa-solid fa-droplet"></i> {{localize "USR.SheetApplyBleeding"}}
 				</button>
 				{{/if}}
 			</div>

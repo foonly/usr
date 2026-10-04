@@ -9,7 +9,7 @@
 	/>
 	<div class="header-fields">
 		<h1 class="charname">
-			<input name="name" type="text" value="{{item.name}}" placeholder="Name" />
+			<input name="name" type="text" value="{{item.name}}" placeholder="{{localize 'USR.SheetName'}}" />
 		</h1>
 	</div>
 </header>
@@ -21,14 +21,14 @@
 		data-action="tab"
 		data-group="primary"
 		data-tab="description"
-		>Description</a
+		>{{localize "USR.Description"}}</a
 	>
 	<a
 		class="item {{tabs.attributes.cssClass}}"
 		data-action="tab"
 		data-group="primary"
 		data-tab="attributes"
-		>Attributes</a
+		>{{localize "USR.TabAttributes"}}</a
 	>
 </nav>
 

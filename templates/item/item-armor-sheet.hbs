@@ -9,7 +9,7 @@
 	/>
 	<div class="header-fields">
 		<h1 class="charname">
-			<input name="name" type="text" value="{{item.name}}" placeholder="Name" />
+			<input name="name" type="text" value="{{item.name}}" placeholder="{{localize 'USR.SheetName'}}" />
 		</h1>
 	</div>
 </header>
@@ -21,14 +21,14 @@
 		data-action="tab"
 		data-group="primary"
 		data-tab="description"
-		>Description</a
+		>{{localize "USR.Description"}}</a
 	>
 	<a
 		class="item {{tabs.attributes.cssClass}}"
 		data-action="tab"
 		data-group="primary"
 		data-tab="attributes"
-		>Attributes</a
+		>{{localize "USR.TabAttributes"}}</a
 	>
 </nav>
 
@@ -94,7 +94,7 @@
 			/>
 		</div>
 		<div class="form-group hit-locations">
-			<label>Coverage</label>
+			<label>{{localize "USR.ItemCoverage"}}</label>
 			<div class="form-fields">
 				<label class="checkbox-label">
 					<input
@@ -103,7 +103,7 @@
 						{{checked
 						system.locations.head}}
 					/>
-					Head
+					{{localize "USR.AreaHead"}}
 				</label>
 				<label class="checkbox-label">
 					<input
@@ -112,7 +112,7 @@
 						{{checked
 						system.locations.torso}}
 					/>
-					Torso
+					{{localize "USR.AreaTorso"}}
 				</label>
 				<label class="checkbox-label">
 					<input
@@ -121,7 +121,7 @@
 						{{checked
 						system.locations.arms}}
 					/>
-					Arms
+					{{localize "USR.AreaArms"}}
 				</label>
 				<label class="checkbox-label">
 					<input
@@ -130,7 +130,7 @@
 						{{checked
 						system.locations.legs}}
 					/>
-					Legs
+					{{localize "USR.AreaLegs"}}
 				</label>
 			</div>
 		</div>

@@ -1,19 +1,19 @@
 <div class="form-group">
-	<label for="full-name">Full Name</label>
+	<label for="full-name">{{localize "USR.SheetFullName"}}</label>
 	<div class="form-fields">
 		<input
 			id="full-name"
 			name="system.info.fullName"
 			type="text"
 			value="{{system.info.fullName}}"
-			placeholder="Full Name"
+			placeholder="{{localize 'USR.SheetFullName'}}"
 		/>
 	</div>
 </div>
 
 <div class="grid grid-3col">
 	<div class="form-group">
-		<label for="age">Age</label>
+		<label for="age">{{localize "USR.SheetAge"}}</label>
 		<div class="form-fields">
 			<input
 				id="age"
@@ -24,7 +24,7 @@
 		</div>
 	</div>
 	<div class="form-group">
-		<label for="height">Height</label>
+		<label for="height">{{localize "USR.SheetHeight"}}</label>
 		<div class="form-fields">
 			<input
 				id="height"
@@ -35,7 +35,7 @@
 		</div>
 	</div>
 	<div class="form-group">
-		<label for="weight">Weight</label>
+		<label for="weight">{{localize "USR.Weight"}}</label>
 		<div class="form-fields">
 			<input
 				id="weight"
@@ -77,7 +77,7 @@
 <hr />
 
 <div class="form-group stacked">
-	<label>Biography</label>
+	<label>{{localize "USR.TabBiography"}}</label>
 	<div class="form-fields">
 		<prose-mirror
 			name="system.biography"

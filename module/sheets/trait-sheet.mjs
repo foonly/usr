@@ -12,7 +12,9 @@ export class TraitSheet extends HandlebarsApplicationMixin(ApplicationV2) {
 				{
 					id: `trait-${actor.uuid.replaceAll(".", "-")}-${key}-edit-sheet`,
 					window: {
-						title: `Edit ${game.i18n.localize(label)}`,
+						title: game.i18n.format("USR.TraitEditTitle", {
+							name: game.i18n.localize(label),
+						}),
 					},
 				},
 				options,
@@ -71,7 +73,7 @@ export class TraitSheet extends HandlebarsApplicationMixin(ApplicationV2) {
 		window: {
 			contentClasses: ["standard-form"],
 			resizable: true,
-			title: "Edit Trait",
+			title: "USR.EditTrait",
 		},
 		form: {
 			handler: this.prototype._onSubmitForm,

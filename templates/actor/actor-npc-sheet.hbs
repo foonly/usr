@@ -16,23 +16,23 @@
 				name="name"
 				type="text"
 				value="{{actor.name}}"
-				placeholder="Name"
+				placeholder="{{localize 'USR.SheetName'}}"
 			/>
 		</h1>
 		<div class="meta-card modifiers">
-			<span class="meta-label">Modifier</span>
+			<span class="meta-label">{{localize "USR.Modifier"}}</span>
 			<span class="meta-value">{{system.damage.modifierText}}</span>
-			<span class="meta-label">Mobility</span>
+			<span class="meta-label">{{localize "USR.TraitMobility"}}</span>
 			<span class="meta-value">
 				{{#if system.encumbrance.mobility}} {{system.encumbrance.mobility}}
-				{{else}} None {{/if}}
+				{{else}} {{localize "USR.None"}} {{/if}}
 			</span>
-			<span class="meta-label">Carry</span>
+			<span class="meta-label">{{localize "USR.EncumbranceCarry"}}</span>
 			<span class="meta-value">
 				{{system.equipped.weight}} {{system.equipped.unit}}
 			</span>
 			<hr class="card-divider" />
-			<span class="meta-label">Custom Mod</span>
+			<span class="meta-label">{{localize "USR.SheetCustomMod"}}</span>
 			<div class="custom-mod-controls">
 				<select
 					name="flags.usr.customModifier"
@@ -43,7 +43,7 @@
 				</select>
 				<label
 					class="custom-mod-checkbox-label"
-					title="Keep modifier continuous across rolls"
+					title="{{localize 'USR.SheetCustomModContinuousHint'}}"
 				>
 					<input
 						type="checkbox"
@@ -51,7 +51,7 @@
 						{{checked
 						customModifierContinuous}}
 					/>
-					<span>Continuous</span>
+					<span>{{localize "USR.SheetCustomModContinuous"}}</span>
 				</label>
 			</div>
 		</div>
@@ -65,28 +65,28 @@
 		data-action="tab"
 		data-group="primary"
 		data-tab="bio"
-		>Biography</a
+		>{{localize "USR.TabBiography"}}</a
 	>
 	<a
 		class="item {{tabs.traits.cssClass}}"
 		data-action="tab"
 		data-group="primary"
 		data-tab="traits"
-		>Traits</a
+		>{{localize "USR.TabTraits"}}</a
 	>
 	<a
 		class="item {{tabs.combat.cssClass}}"
 		data-action="tab"
 		data-group="primary"
 		data-tab="combat"
-		>Combat</a
+		>{{localize "USR.TabCombat"}}</a
 	>
 	<a
 		class="item {{tabs.items.cssClass}}"
 		data-action="tab"
 		data-group="primary"
 		data-tab="items"
-		>Items</a
+		>{{localize "USR.TabItems"}}</a
 	>
 </nav>
 

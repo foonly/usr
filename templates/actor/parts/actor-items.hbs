@@ -30,11 +30,11 @@
 	{{localize "USR.AddAsset"}}
 </a>
 
-<h3 class="section-header">Melee Weapons</h3>
+<h3 class="section-header">{{localize "USR.SheetMeleeWeapons"}}</h3>
 <table class="items-table">
 	<thead>
 		<tr>
-			<th class="col-eq">Eq</th>
+			<th class="col-eq">{{localize "USR.ItemEquippedShort"}}</th>
 			<th class="col-name">{{localize "USR.Item"}}</th>
 			<th class="col-type">{{localize "USR.Type"}}</th>
 			<th class="col-actions text-right">{{localize "USR.Actions"}}</th>
@@ -49,7 +49,7 @@
 			<td class="equipped-toggle text-center">
 				<a
 					class="item-control item-toggle-equipped"
-					title="{{#if item.system.equipped}}Unequip{{else}}Equip{{/if}}"
+					title="{{#if item.system.equipped}}{{localize 'USR.ItemUnequip'}}{{else}}{{localize 'USR.ItemEquip'}}{{/if}}"
 					data-item-id="{{item._id}}"
 				>
 					<i
@@ -67,13 +67,13 @@
 			<td class="item-controls text-right">
 				<a
 					class="item-control item-edit"
-					title="Edit Item"
+					title="{{localize 'USR.ItemEdit'}}"
 					data-item-id="{{item._id}}"
 					><i class="fas fa-edit"></i
 				></a>
 				<a
 					class="item-control item-delete"
-					title="Delete Item"
+					title="{{localize 'USR.ItemDelete'}}"
 					data-item-id="{{item._id}}"
 					><i class="fas fa-trash"></i
 				></a>
@@ -91,11 +91,11 @@
 	{{localize "USR.AddMelee"}}
 </a>
 
-<h3 class="section-header">Ranged Weapons</h3>
+<h3 class="section-header">{{localize "USR.SheetRangedWeapons"}}</h3>
 <table class="items-table">
 	<thead>
 		<tr>
-			<th class="col-eq">Eq</th>
+			<th class="col-eq">{{localize "USR.ItemEquippedShort"}}</th>
 			<th class="col-name">{{localize "USR.Item"}}</th>
 			<th class="col-stat text-center">{{localize "USR.Weight"}}</th>
 			<th class="col-ammo text-center">{{localize "USR.Ammo"}}</th>
@@ -113,7 +113,7 @@
 			<td class="equipped-toggle text-center">
 				<a
 					class="item-control item-toggle-equipped"
-					title="{{#if item.system.equipped}}Unequip{{else}}Equip{{/if}}"
+					title="{{#if item.system.equipped}}{{localize 'USR.ItemUnequip'}}{{else}}{{localize 'USR.ItemEquip'}}{{/if}}"
 					data-item-id="{{item._id}}"
 				>
 					<i
@@ -136,13 +136,13 @@
 			<td class="item-controls text-right">
 				<a
 					class="item-control item-edit"
-					title="Edit Item"
+					title="{{localize 'USR.ItemEdit'}}"
 					data-item-id="{{item._id}}"
 					><i class="fas fa-edit"></i
 				></a>
 				<a
 					class="item-control item-delete"
-					title="Delete Item"
+					title="{{localize 'USR.ItemDelete'}}"
 					data-item-id="{{item._id}}"
 					><i class="fas fa-trash"></i
 				></a>
@@ -160,11 +160,11 @@
 	{{localize "USR.AddRanged"}}
 </a>
 
-<h3 class="section-header">Armor</h3>
+<h3 class="section-header">{{localize "USR.SheetArmor"}}</h3>
 <table class="items-table">
 	<thead>
 		<tr>
-			<th class="col-eq">Eq</th>
+			<th class="col-eq">{{localize "USR.ItemEquippedShort"}}</th>
 			<th class="col-name">{{localize "USR.Item"}}</th>
 			<th class="col-stat text-center">{{localize "USR.Weight"}}</th>
 			<th class="col-stat text-center">{{localize "USR.Cover"}}</th>
@@ -182,7 +182,7 @@
 			<td class="equipped-toggle text-center">
 				<a
 					class="item-control item-toggle-equipped"
-					title="{{#if item.system.equipped}}Unequip{{else}}Equip{{/if}}"
+					title="{{#if item.system.equipped}}{{localize 'USR.ItemUnequip'}}{{else}}{{localize 'USR.ItemEquip'}}{{/if}}"
 					data-item-id="{{item._id}}"
 				>
 					<i
@@ -198,20 +198,20 @@
 					<span class="name">{{item.name}}</span>
 					{{#if item.system.locations}}
 					<div class="coverage-badges">
-						{{#if item.system.locations.head}}<span class="badge" title="Head"
-							>Head</span
+						{{#if item.system.locations.head}}<span class="badge" title="{{localize 'USR.AreaHead'}}"
+							>{{localize "USR.AreaHead"}}</span
 						>{{/if}} {{#if item.system.locations.torso}}<span
 							class="badge"
-							title="Torso"
-							>Torso</span
+							title="{{localize 'USR.AreaTorso'}}"
+							>{{localize "USR.AreaTorso"}}</span
 						>{{/if}} {{#if item.system.locations.arms}}<span
 							class="badge"
-							title="Arms"
-							>Arms</span
+							title="{{localize 'USR.AreaArms'}}"
+							>{{localize "USR.AreaArms"}}</span
 						>{{/if}} {{#if item.system.locations.legs}}<span
 							class="badge"
-							title="Legs"
-							>Legs</span
+							title="{{localize 'USR.AreaLegs'}}"
+							>{{localize "USR.AreaLegs"}}</span
 						>{{/if}}
 					</div>
 					{{/if}}
@@ -228,13 +228,13 @@
 			<td class="item-controls text-right">
 				<a
 					class="item-control item-edit"
-					title="Edit Item"
+					title="{{localize 'USR.ItemEdit'}}"
 					data-item-id="{{item._id}}"
 					><i class="fas fa-edit"></i
 				></a>
 				<a
 					class="item-control item-delete"
-					title="Delete Item"
+					title="{{localize 'USR.ItemDelete'}}"
 					data-item-id="{{item._id}}"
 					><i class="fas fa-trash"></i
 				></a>
@@ -252,7 +252,7 @@
 	{{localize "USR.AddArmor"}}
 </a>
 
-<h3 class="section-header">Gear</h3>
+<h3 class="section-header">{{localize "USR.SheetGear"}}</h3>
 <table class="items-table">
 	<thead>
 		<tr>
@@ -276,13 +276,13 @@
 			<td class="item-controls text-right">
 				<a
 					class="item-control item-edit"
-					title="Edit Item"
+					title="{{localize 'USR.ItemEdit'}}"
 					data-item-id="{{item._id}}"
 					><i class="fas fa-edit"></i
 				></a>
 				<a
 					class="item-control item-delete"
-					title="Delete Item"
+					title="{{localize 'USR.ItemDelete'}}"
 					data-item-id="{{item._id}}"
 					><i class="fas fa-trash"></i
 				></a>
