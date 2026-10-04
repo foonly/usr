@@ -493,5 +493,12 @@
 	"USR.TraitModifierShort": "Mod",
 	"USR.TraitClearRolls": "Clear",
 	"USR.NotifyMagazineFull": "Magazine is already full.",
-	"USR.NotifyNoAmmo": "No ammunition available to reload."
+	"USR.NotifyNoAmmo": "No ammunition available to reload.",
+
+	"TYPES.Actor.character": "Character",
+	"TYPES.Actor.npc": "NPC",
+	"TYPES.Item.item": "Item",
+	"TYPES.Item.melee": "Melee Weapon",
+	"TYPES.Item.ranged": "Ranged Weapon",
+	"TYPES.Item.armor": "Armor"
 }

@@ -92,7 +92,8 @@ export class usrItem extends Item {
 
 		// Initialize chat data.
 		const speaker = ChatMessage.getSpeaker({ actor: this.actor });
-		const label = `[${item.type}] ${foundry.utils.escapeHTML(item.name)}`;
+		const typeLabel = game.i18n.localize(`TYPES.Item.${item.type}`);
+		const label = `[${typeLabel}] ${foundry.utils.escapeHTML(item.name)}`;
 
 		// If there's no roll data, send a chat message.
 		if (!this.system.formula) {
