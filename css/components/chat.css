@@ -39,6 +39,9 @@
 		background: var(--usr-surface-3);
 		color: var(--usr-text-strong);
 		font-family: var(--usr-font-primary);
+		/* Core uses break-all; wrap between words, and only split a word that can't fit on its own */
+		word-break: normal;
+		overflow-wrap: break-word;
 	}
 
 	.dice-total.deflected {
