@@ -64,7 +64,7 @@ export class usrItem extends Item {
 		if (item.type === "melee" || item.type === "ranged") {
 			const trait = item.type === "melee" ? "melee" : "ranged";
 			const spec = item.system.specialization || "";
-			let label = `${item.name} (${item.type === "melee" ? "Melee" : "Ranged"} Attack)`;
+			let label = `${foundry.utils.escapeHTML(item.name)} (${item.type === "melee" ? "Melee" : "Ranged"} Attack)`;
 
 			let diceBonus = 0;
 			if (getStance(actor) === "defensive") {
@@ -85,7 +85,7 @@ export class usrItem extends Item {
 
 		// Initialize chat data.
 		const speaker = ChatMessage.getSpeaker({ actor: this.actor });
-		const label = `[${item.type}] ${item.name}`;
+		const label = `[${item.type}] ${foundry.utils.escapeHTML(item.name)}`;
 
 		// If there's no roll data, send a chat message.
 		if (!this.system.formula) {
@@ -128,7 +128,7 @@ export class usrItem extends Item {
 
 		const trait = item.type === "melee" ? "melee" : "ranged";
 		const spec = item.system.specialization || "";
-		let label = `${item.name} (Defend)`;
+		let label = `${foundry.utils.escapeHTML(item.name)} (Defend)`;
 
 		let difficulty = 3; // Default (Neutral/Out of combat)
 		const stance = getStance(actor);

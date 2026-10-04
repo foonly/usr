@@ -544,7 +544,7 @@ export class usrActorSheet extends HandlebarsApplicationMixin(ActorSheet) {
 
 				ChatMessage.create({
 					speaker: ChatMessage.getSpeaker({ actor: this.actor }),
-					content: `Reloaded ${item.name} (+${actual} rounds).`,
+					content: `Reloaded ${foundry.utils.escapeHTML(item.name)} (+${actual} rounds).`,
 					flavor: "Weapon Reload",
 				});
 			}

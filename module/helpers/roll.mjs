@@ -422,7 +422,7 @@ export async function usrRoll(data) {
 						await ChatMessage.create({
 							content,
 							speaker: ChatMessage.getSpeaker({ actor: data.actor }),
-							flavor: `${item.name} — ${fireModeLabel} Missed`,
+							flavor: `${foundry.utils.escapeHTML(item.name)} — ${fireModeLabel} Missed`,
 						});
 					} else {
 						// Hit! (successes >= 1)
@@ -513,7 +513,7 @@ export async function usrRoll(data) {
 						await ChatMessage.create({
 							content,
 							speaker: ChatMessage.getSpeaker({ actor: data.actor }),
-							flavor: `${item.name} — ${fireModeLabel} Damage`,
+							flavor: `${foundry.utils.escapeHTML(item.name)} — ${fireModeLabel} Damage`,
 						});
 					}
 				} else {
@@ -703,7 +703,7 @@ export async function rollDamage(
 	const messageData = {
 		content,
 		speaker: ChatMessage.getSpeaker({ actor }),
-		flavor: `${item.name} - Damage & Location`,
+		flavor: `${foundry.utils.escapeHTML(item.name)} - Damage & Location`,
 	};
 
 	return ChatMessage.create(messageData);
@@ -914,7 +914,9 @@ export async function rollXp({ actor, trait: traitKey, spec: specTitle }) {
 		}
 	}
 
-	const name = specTitle ? target.title : game.i18n.localize(trait.label);
+	const name = foundry.utils.escapeHTML(
+		specTitle ? target.title : game.i18n.localize(trait.label),
+	);
 	await roll.toMessage(
 		{
 			speaker: ChatMessage.getSpeaker({ actor }),
