@@ -105,10 +105,11 @@ Hooks.once("init", async function () {
 		default: "",
 	});
 
-	// Register Handlebars helpers
-	Handlebars.registerHelper("eq", (a, b) => a === b);
-	Handlebars.registerHelper("ne", (a, b) => a !== b);
-	Handlebars.registerHelper("gt", (a, b) => a > b);
+	// Register Handlebars helpers. Core already provides eq, ne, gt and concat.
+	Handlebars.registerHelper("capitalize", function (str) {
+		if (typeof str !== "string") return "";
+		return str.charAt(0).toUpperCase() + str.slice(1);
+	});
 
 	// Preload Handlebars templates.
 	return preloadHandlebarsTemplates();
@@ -119,6 +120,30 @@ Hooks.once("init", async function () {
 /* -------------------------------------------- */
 
 Hooks.once("ready", async function () {
+	// Register socket listener for message updates (required for non-owners to update attack messages)
+	game.socket.on("system.usr", async (request) => {
+		const updateData = SOCKET_MESSAGE_UPDATES[request?.type];
+		if (!updateData) return;
+		const message = game.messages.get(request.messageId);
+		if (!message) return;
+
+		// Exactly one client handles the update: the active GM, or the
+		// message author if no GM is connected.
+		const activeGM = game.users.activeGM;
+		const handler = activeGM ?? (message.author?.active ? message.author : null);
+		if (handler?.id === game.user.id) {
+			await message.update(updateData);
+		}
+	});
+
+	// Wait to register hotbar drop hook on ready so that modules could register earlier if they want to
+	// The hook must return false synchronously to stop core creating its own macro.
+	Hooks.on("hotbarDrop", (bar, data, slot) => {
+		if (data.type !== "Item") return;
+		createItemMacro(data, slot);
+		return false;
+	});
+
 	// Only the active GM migrates, so several connected GMs don't all do it.
 	if (!game.users.activeGM?.isSelf) return;
 	if (!needsMigration()) return;
@@ -664,70 +689,6 @@ Hooks.on("updateCombat", async (combat, changed, options, userId) => {
 	} else {
 		canvas.tokens.setTargets([]);
 	}
-});
-
-/* -------------------------------------------- */
-/*  Token HUD                                   */
-/* -------------------------------------------- */
-
-/* -------------------------------------------- */
-/*  Handlebars Helpers                          */
-/* -------------------------------------------- */
-
-// If you need to add Handlebars helpers, here are a few useful examples:
-Handlebars.registerHelper("concat", function () {
-	var outStr = "";
-	for (var arg in arguments) {
-		if (typeof arguments[arg] != "object") {
-			outStr += arguments[arg];
-		}
-	}
-	return outStr;
-});
-
-Handlebars.registerHelper("toLowerCase", function (str) {
-	return str.toLowerCase();
-});
-
-Handlebars.registerHelper("capitalize", function (str) {
-	if (typeof str !== "string") return "";
-	return str.charAt(0).toUpperCase() + str.slice(1);
-});
-
-Handlebars.registerHelper("eq", function (a, b) {
-	return a === b;
-});
-
-/* -------------------------------------------- */
-/*  Ready Hook                                  */
-/* -------------------------------------------- */
-
-Hooks.once("ready", async function () {
-	console.log("USR | Ready hook fired");
-
-	// Register socket listener for message updates (required for non-owners to update attack messages)
-	game.socket.on("system.usr", async (request) => {
-		const updateData = SOCKET_MESSAGE_UPDATES[request?.type];
-		if (!updateData) return;
-		const message = game.messages.get(request.messageId);
-		if (!message) return;
-
-		// Exactly one client handles the update: the active GM, or the
-		// message author if no GM is connected.
-		const activeGM = game.users.activeGM;
-		const handler = activeGM ?? (message.author?.active ? message.author : null);
-		if (handler?.id === game.user.id) {
-			await message.update(updateData);
-		}
-	});
-
-	// Wait to register hotbar drop hook on ready so that modules could register earlier if they want to
-	// The hook must return false synchronously to stop core creating its own macro.
-	Hooks.on("hotbarDrop", (bar, data, slot) => {
-		if (data.type !== "Item") return;
-		createItemMacro(data, slot);
-		return false;
-	});
 });
 
 /* -------------------------------------------- */
