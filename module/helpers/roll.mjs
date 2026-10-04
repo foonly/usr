@@ -2,8 +2,6 @@ import { usr } from "./config.mjs";
 import { getCombatant } from "./combat.mjs";
 import { messageModeOptions } from "./chat.mjs";
 
-const { DialogV2 } = foundry.applications.api;
-
 export async function usrRoll(data) {
 	const coreTraits = data.actor?.system?.traits;
 	const skillTraits = data.actor?.system?.skillTraits;
@@ -859,97 +857,6 @@ export function showRoll(roll, result, speaker, flavor = "") {
 				ChatMessage.create(messageData, messageModeOptions());
 			}
 		});
-}
-
-export async function makeRoll(data = {}) {
-	if (data.actor) {
-		data.traits = [];
-		const processTrait = (key, trait) => {
-			const traitLabel = game.i18n.localize(trait.label);
-			data.traits.push({
-				key,
-				index: key,
-				label: traitLabel,
-				value: trait.value,
-				active: traitLabel === data.label,
-			});
-			if (trait.hasSpec && trait.spec) {
-				const specConfig = usr.specializations[key];
-				trait.spec.forEach((spec) => {
-					const specLabel = specConfig?.[spec.title]
-						? game.i18n.localize(specConfig[spec.title])
-						: spec.title;
-					data.traits.push({
-						key,
-						index: `${key}/${spec.title}`,
-						label: ` - ${specLabel}`,
-						value: `${trait.value}/${spec.value}`,
-						active: spec.title === data.label,
-					});
-				});
-			}
-		};
-
-		if (data.actor.system.traits) {
-			Object.entries(data.actor.system.traits).forEach(([key, trait]) =>
-				processTrait(key, trait),
-			);
-		}
-		if (data.actor.system.skillTraits) {
-			Object.entries(data.actor.system.skillTraits).forEach(([key, trait]) =>
-				processTrait(key, trait),
-			);
-		}
-	}
-
-	data.difficulty = usr.difficulty;
-	const content = await foundry.applications.handlebars.renderTemplate(
-		"systems/usr/templates/helpers/roll-dialog.hbs",
-		data,
-	);
-
-	return new DialogV2({
-		classes: ["usr", "dialog", "roll"],
-		window: {
-			title: "Custom Roll",
-		},
-		content,
-		buttons: [
-			{
-				action: "roll",
-				icon: "fa-solid fa-dice-d10",
-				label: "Roll",
-				default: true,
-				callback: (_event, _button, dialog) => {
-					const labelElement = dialog.element.querySelector("#label");
-					const flavor = labelElement?.innerHTML ?? "Custom";
-					const difficulty = Number.parseInt(
-						dialog.element.querySelector("#difficulty")?.value ?? "1",
-						10,
-					);
-					const parts = (
-						dialog.element.querySelector("#trait")?.value ?? "1"
-					).split("/");
-					const trait = parts[0];
-					const spec = parts[1] ?? "";
-
-					const actor = data.actor ?? game.user.character;
-					if (!actor) {
-						ui.notifications.warn("No actor available for this roll.");
-						return;
-					}
-
-					usrRoll({
-						flavor,
-						difficulty,
-						trait,
-						spec,
-						actor,
-					});
-				},
-			},
-		],
-	}).render({ force: true });
 }
 
 export function rollXp(data) {
