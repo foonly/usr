@@ -711,9 +711,15 @@ export async function rollDamage(
 		: targetActor
 			? targetActor.name
 			: null;
-	const armorVal = deflectResult ? deflectResult.totalDeflect : 0;
-	const penetration = item.system?.penetration ?? 0;
-	const formulaString = `${totalDamage} + ${penetration} - ${armorVal}`;
+	// Damage minus what the armor actually deflected. Penetration is only shown
+	// when armor was hit, as the part of the armor roll it cancelled.
+	let formulaString = `${totalDamage}`;
+	if (deflectResult) {
+		const { totalDeflect, penetration, netDeflect } = deflectResult;
+		formulaString += penetration
+			? ` − ${netDeflect} armor (${totalDeflect} − ${penetration} pen)`
+			: ` − ${netDeflect} armor`;
+	}
 
 	const result = {
 		item: item.toObject ? item.toObject(false) : item,
