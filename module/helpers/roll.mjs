@@ -2,6 +2,33 @@ import { usr } from "./config.mjs";
 import { getCombatant } from "./combat.mjs";
 import { messageModeOptions } from "./chat.mjs";
 
+/**
+ * Default data for a skill trait the actor doesn't have stored yet.
+ * @param {string} key    The skill trait key
+ * @returns {object}
+ */
+function defaultSkillTrait(key) {
+	return {
+		label: `USR.Trait${key.charAt(0).toUpperCase() + key.slice(1)}`,
+		value: 1,
+		xp: 0,
+		roll: 0,
+		hasSpec: true,
+		spec: [],
+	};
+}
+
+/**
+ * Usage marks earned by a roll; harder rolls (fewer dice) earn more.
+ * @param {number} difficulty
+ * @returns {number}
+ */
+function usageIncrement(difficulty) {
+	if (difficulty === 4) return 2;
+	if (difficulty <= 3) return 3;
+	return 1;
+}
+
 export async function usrRoll(data) {
 	const coreTraits = data.actor?.system?.traits;
 	const skillTraits = data.actor?.system?.skillTraits;
@@ -22,14 +49,7 @@ export async function usrRoll(data) {
 		let trait = coreTraits[data.trait] || skillTraits?.[data.trait];
 		if (!trait) {
 			if (CONFIG.usr.traits.skills.includes(data.trait)) {
-				trait = {
-					label: `USR.Trait${data.trait.charAt(0).toUpperCase() + data.trait.slice(1)}`,
-					value: 1,
-					xp: 0,
-					roll: 0,
-					hasSpec: true,
-					spec: [],
-				};
+				trait = defaultSkillTrait(data.trait);
 			} else {
 				console.error(
 					`USR | usrRoll: Could not find trait "${data.trait}" for actor:`,
@@ -512,72 +532,7 @@ export async function usrRoll(data) {
 
 	// Rerolls count as the same use of the trait, so don't award usage again.
 	if (data.trait && data.actor && data.awardUsage !== false) {
-		const isCore = !!coreTraits[data.trait];
-		const traits = isCore ? coreTraits : skillTraits;
-		const updatedTraits = foundry.utils.deepClone(traits);
-		let awarded = false;
-		if (data.trait) {
-			let trait = isCore
-				? updatedTraits[data.trait]
-				: updatedTraits[data.trait]; // Same access for skillTraits now it's an Object
-			if (!trait && !isCore && CONFIG.usr.traits.skills.includes(data.trait)) {
-				trait = {
-					label: `USR.Trait${data.trait.charAt(0).toUpperCase() + data.trait.slice(1)}`,
-					value: 1,
-					xp: 0,
-					roll: 0,
-					hasSpec: true,
-					spec: [],
-				};
-				updatedTraits[data.trait] = trait;
-			}
-			if (!trait) return { roll, result };
-			if (data.spec && Array.isArray(trait.spec)) {
-				let specFound = false;
-				trait.spec.forEach((spec) => {
-					if (data.spec === spec.title) {
-						specFound = true;
-						const specValue = Number.isFinite(spec.value) ? spec.value : 0;
-						const specRoll = Number.isFinite(spec.roll) ? spec.roll : 0;
-						if (specValue < (CONFIG.usr.traitMax || 7)) {
-							awarded = true;
-							let increment = 1;
-							if (data.difficulty === 4) increment = 2;
-							else if (data.difficulty <= 3) increment = 3;
-							spec.roll = specRoll + increment;
-						}
-					}
-				});
-				if (!specFound) {
-					const specConfig = CONFIG.usr.specializations[data.trait];
-					if (specConfig && specConfig[data.spec]) {
-						let increment = 1;
-						if (data.difficulty === 4) increment = 2;
-						else if (data.difficulty <= 3) increment = 3;
-						trait.spec.push({
-							title: data.spec,
-							value: 1,
-							modifier: 0,
-							roll: increment,
-							xp: 0,
-						});
-						awarded = true;
-					}
-				}
-			}
-			if (!awarded) {
-				const traitValue = Number.isFinite(trait.value) ? trait.value : 0;
-				const traitRoll = Number.isFinite(trait.roll) ? trait.roll : 0;
-				if (traitValue < (CONFIG.usr.traitMax || 7)) {
-					let increment = 1;
-					if (data.difficulty === 4) increment = 2;
-					else if (data.difficulty <= 3) increment = 3;
-					trait.roll = traitRoll + increment;
-				}
-			}
-		}
-		const updateKey = isCore ? "system.traits" : "system.skillTraits";
-		await data.actor.update({ [updateKey]: updatedTraits });
+		await awardUsage(data.actor, data.trait, data.spec, data.difficulty);
 	}
 
 	// Reset custom modifier if it's not continuous (rerolls reuse the original one)
@@ -859,122 +814,118 @@ export function showRoll(roll, result, speaker, flavor = "") {
 		});
 }
 
-export function rollXp(data) {
-	const coreTraits = data.actor.system.traits;
-	const skillTraits = data.actor.system.skillTraits;
-	const isCore = !!coreTraits[data.trait];
-	const traits = isCore ? coreTraits : skillTraits;
-	const trait = isCore
-		? coreTraits[data.trait]
-		: skillTraits[data.trait] || {
-				label: `USR.Trait${data.trait.charAt(0).toUpperCase() + data.trait.slice(1)}`,
-				value: 1,
-				xp: 0,
-				roll: 0,
-				hasSpec: true,
-				spec: [],
-			};
+/**
+ * Mark a use of a trait or specialization towards a free XP roll.
+ * @param {Actor} actor
+ * @param {string} traitKey
+ * @param {string} [specTitle]
+ * @param {number} difficulty
+ */
+async function awardUsage(actor, traitKey, specTitle, difficulty) {
+	const isCore = !!actor.system.traits[traitKey];
+	const traits = foundry.utils.deepClone(
+		isCore ? actor.system.traits : actor.system.skillTraits,
+	);
+	let trait = traits[traitKey];
+	if (!trait && !isCore && CONFIG.usr.traits.skills.includes(traitKey)) {
+		trait = traits[traitKey] = defaultSkillTrait(traitKey);
+	}
+	if (!trait) return;
 
-	if (data.spec) {
-		trait.spec.forEach((spec) => {
-			if (data.spec === spec.title) {
-				// Roll on specialization.
-				if (spec.value >= (CONFIG.usr.traitMax || 7)) {
-					return false;
-				}
-				let paid = false;
-				if (spec.roll > 0) {
-					if (spec.roll >= 64) spec.roll = 8;
-					else if (spec.roll >= 8) spec.roll = 1;
-					else spec.roll = 0;
-					paid = true;
-				} else if (data.actor.system.xp > 0) {
-					data.actor.update({ "system.xp": data.actor.system.xp - 1 });
-					paid = true;
-				}
-				if (paid) {
-					const originalValue = spec.value;
-					const target = originalValue * 3 + 10;
-					new Roll("2d10").evaluate().then((roll) => {
-						const isSuccess = roll.total > target;
-						if (isSuccess) {
-							spec.xp++;
-							if (spec.xp > 2) {
-								spec.value++;
-								spec.xp -= 3;
-							}
-						}
-						const label = `Roll for XP on ${spec.title} (Level ${originalValue}). Needs > ${target}: <strong>${isSuccess ? "Success!" : "Failure"}</strong>`;
-						roll.toMessage(
-							{
-								speaker: ChatMessage.getSpeaker({ actor: data.actor }),
-								flavor: label,
-							},
-							messageModeOptions(),
-						);
-						if (isCore) {
-							const updatedTraits = foundry.utils.deepClone(coreTraits);
-							data.actor.update({ "system.traits": updatedTraits });
-						} else {
-							const updatedTraits = foundry.utils.deepClone(
-								data.actor.system.toObject().skillTraits,
-							);
-							updatedTraits[data.trait] = trait;
-							data.actor.update({ "system.skillTraits": updatedTraits });
-						}
-					});
-				}
+	const traitMax = CONFIG.usr.traitMax || 7;
+	const increment = usageIncrement(difficulty);
+	let awarded = false;
+
+	if (specTitle && Array.isArray(trait.spec)) {
+		const spec = trait.spec.find((s) => s.title === specTitle);
+		if (spec) {
+			const specValue = Number.isFinite(spec.value) ? spec.value : 0;
+			if (specValue < traitMax) {
+				spec.roll = (Number.isFinite(spec.roll) ? spec.roll : 0) + increment;
+				awarded = true;
 			}
-		});
-	} else {
-		// Roll on trait.
-		if (trait.value >= (CONFIG.usr.traitMax || 7)) {
-			return false;
-		}
-		let paid = false;
-		if (trait.roll > 0) {
-			if (trait.roll >= 64) trait.roll = 8;
-			else if (trait.roll >= 8) trait.roll = 1;
-			else trait.roll = 0;
-			paid = true;
-		} else if (data.actor.system.xp > 0) {
-			data.actor.update({ "system.xp": data.actor.system.xp - 1 });
-			paid = true;
-		}
-		if (paid) {
-			const originalValue = trait.value;
-			const target = originalValue * 2 + 6;
-			new Roll("2d10").evaluate().then((roll) => {
-				const isSuccess = roll.total > target;
-				if (isSuccess) {
-					trait.xp++;
-					if (trait.xp > 4) {
-						trait.value++;
-						trait.xp -= 5;
-					}
-				}
-				const traitLabel = game.i18n.localize(trait.label);
-				const label = `Roll for XP on ${traitLabel} (Level ${originalValue}). Needs > ${target}: <strong>${isSuccess ? "Success!" : "Failure"}</strong>`;
-				roll.toMessage(
-					{
-						speaker: ChatMessage.getSpeaker({ actor: data.actor }),
-						flavor: label,
-					},
-					messageModeOptions(),
-				);
-				if (isCore) {
-					const updatedTraits = foundry.utils.deepClone(coreTraits);
-					data.actor.update({ "system.traits": updatedTraits });
-				} else {
-					const updatedTraits = foundry.utils.deepClone(
-						data.actor.system.toObject().skillTraits,
-					);
-					updatedTraits[data.trait] = trait;
-					data.actor.update({ "system.skillTraits": updatedTraits });
-				}
+		} else if (CONFIG.usr.specializations[traitKey]?.[specTitle]) {
+			trait.spec.push({
+				title: specTitle,
+				value: 1,
+				modifier: 0,
+				roll: increment,
+				xp: 0,
 			});
+			awarded = true;
 		}
 	}
+
+	if (!awarded) {
+		const traitValue = Number.isFinite(trait.value) ? trait.value : 0;
+		if (traitValue < traitMax) {
+			trait.roll = (Number.isFinite(trait.roll) ? trait.roll : 0) + increment;
+		}
+	}
+
+	const updateKey = isCore ? "system.traits" : "system.skillTraits";
+	await actor.update({ [updateKey]: traits });
+}
+
+/**
+ * Roll for XP on a trait or specialization, paying with a free roll earned
+ * from usage or, failing that, with 1 XP.
+ * @param {object} data
+ * @param {Actor} data.actor
+ * @param {string} data.trait     The trait key
+ * @param {string} [data.spec]    The specialization title, to roll on it instead
+ * @returns {Promise<boolean>}    Whether a roll was made
+ */
+export async function rollXp({ actor, trait: traitKey, spec: specTitle }) {
+	const isCore = !!actor.system.traits[traitKey];
+	const traits = foundry.utils.deepClone(
+		isCore ? actor.system.traits : (actor.system.toObject().skillTraits ?? {}),
+	);
+	const trait = (traits[traitKey] ??= defaultSkillTrait(traitKey));
+	const target = specTitle
+		? trait.spec?.find((s) => s.title === specTitle)
+		: trait;
+	if (!target || target.value >= (CONFIG.usr.traitMax || 7)) return false;
+
+	// Pay with a free roll earned from usage, or with 1 XP.
+	const update = {};
+	if (target.roll > 0) {
+		if (target.roll >= 64) target.roll = 8;
+		else if (target.roll >= 8) target.roll = 1;
+		else target.roll = 0;
+	} else if (actor.system.xp > 0) {
+		update["system.xp"] = actor.system.xp - 1;
+	} else {
+		return false;
+	}
+
+	// Specializations need 3 dots per level, traits 5.
+	const originalValue = target.value;
+	const needed = specTitle ? originalValue * 3 + 10 : originalValue * 2 + 6;
+	const dotsPerLevel = specTitle ? 3 : 5;
+
+	const roll = await new Roll("2d10").evaluate();
+	const isSuccess = roll.total > needed;
+	if (isSuccess) {
+		target.xp++;
+		if (target.xp >= dotsPerLevel) {
+			target.value++;
+			target.xp -= dotsPerLevel;
+		}
+	}
+
+	const name = specTitle ? target.title : game.i18n.localize(trait.label);
+	await roll.toMessage(
+		{
+			speaker: ChatMessage.getSpeaker({ actor }),
+			flavor: `Roll for XP on ${name} (Level ${originalValue}). Needs > ${needed}: <strong>${isSuccess ? "Success!" : "Failure"}</strong>`,
+		},
+		messageModeOptions(),
+	);
+
+	update[isCore ? "system.traits" : "system.skillTraits"] = traits;
+	await actor.update(update);
+	return true;
 }
 
 export function rollChip(actor, dice = 1) {
