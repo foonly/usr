@@ -11,7 +11,7 @@
 			"
 		>
 			{{item.name}} — {{fireModeLabel}}<br />
-			({{roundsFired}} Rounds) {{#if targetName}}
+			({{localize "USR.BurstRounds" count=roundsFired}}) {{#if targetName}}
 			<div
 				class="target-name"
 				style="
@@ -21,7 +21,7 @@
 					margin-top: 4px;
 				"
 			>
-				Target:
+				{{localize "USR.Target"}}:
 				<span style="font-weight: bold; color: var(--usr-text-strong)"
 					>{{targetName}}</span
 				>
@@ -41,7 +41,7 @@
 					color: var(--usr-text-muted);
 				"
 			>
-				Hits Summary
+				{{localize "USR.BurstHitsSummary"}}
 			</h4>
 
 			<div
@@ -84,7 +84,7 @@
 						<span
 							class="value deflected"
 							style="color: #c94c4c; font-style: italic; font-weight: bold"
-							>Deflected</span
+							>{{localize "USR.Deflected"}}</span
 						>
 						{{else}}
 						<span class="value" style="font-weight: bold"
@@ -113,7 +113,7 @@
 						letter-spacing: 0.05em;
 					"
 				>
-					Missed
+					{{localize "USR.BurstMissed"}}
 				</div>
 				{{else if (eq finalDamage 0)}}
 				<div
@@ -127,7 +127,7 @@
 						letter-spacing: 0.05em;
 					"
 				>
-					Deflected
+					{{localize "USR.Deflected"}}
 				</div>
 				{{else}}
 				<div
@@ -139,7 +139,7 @@
 						color: var(--usr-text-strong);
 					"
 				>
-					{{finalDamage}} {{finalLethality}} Damage
+					{{localize "USR.DamageResult" damage=finalDamage lethality=finalLethality}}
 				</div>
 				{{/if}}
 			</div>

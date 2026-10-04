@@ -64,12 +64,19 @@ export class usrItem extends Item {
 		if (item.type === "melee" || item.type === "ranged") {
 			const trait = item.type === "melee" ? "melee" : "ranged";
 			const spec = item.system.specialization || "";
-			let label = `${foundry.utils.escapeHTML(item.name)} (${item.type === "melee" ? "Melee" : "Ranged"} Attack)`;
+			// The parentheses stay outside the localized text: usrRoll inserts the
+			// specialization after the first "(" of the flavor.
+			const attackLabel = game.i18n.localize(
+				item.type === "melee" ? "USR.MeleeAttack" : "USR.RangedAttack",
+			);
+			let label = `${foundry.utils.escapeHTML(item.name)} (${attackLabel})`;
 
 			let diceBonus = 0;
 			if (getStance(actor) === "defensive") {
 				diceBonus = -1;
-				label += " [Defensive Stance]";
+				label += ` ${game.i18n.format("USR.StanceTag", {
+					stance: game.i18n.localize("USR.StanceDefensive"),
+				})}`;
 			}
 
 			return usrRoll({
@@ -128,7 +135,7 @@ export class usrItem extends Item {
 
 		const trait = item.type === "melee" ? "melee" : "ranged";
 		const spec = item.system.specialization || "";
-		let label = `${foundry.utils.escapeHTML(item.name)} (Defend)`;
+		let label = `${foundry.utils.escapeHTML(item.name)} (${game.i18n.localize("USR.Defend")})`;
 
 		let difficulty = 3; // Default (Neutral/Out of combat)
 		const stance = getStance(actor);
@@ -137,8 +144,10 @@ export class usrItem extends Item {
 		else if (stance === "defensive") difficulty = 4;
 
 		if (stance) {
-			const stanceLabel = stance.charAt(0).toUpperCase() + stance.slice(1);
-			label += ` [${stanceLabel} Stance]`;
+			const stanceLabel = game.i18n.localize(
+				`USR.Stance${stance.charAt(0).toUpperCase() + stance.slice(1)}`,
+			);
+			label += ` ${game.i18n.format("USR.StanceTag", { stance: stanceLabel })}`;
 		}
 
 		// Add defense bonus of the weapon to the difficulty

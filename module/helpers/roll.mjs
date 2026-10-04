@@ -56,7 +56,7 @@ export async function usrRoll(data) {
 					data.actor,
 				);
 				ui.notifications.warn(
-					`Could not find trait "${data.trait}" for this roll.`,
+					game.i18n.format("USR.NotifyRollTraitNotFound", { trait: data.trait }),
 				);
 				return { roll: null, result: null };
 			}
@@ -98,8 +98,10 @@ export async function usrRoll(data) {
 	if (damageMod < -9) {
 		const speaker = ChatMessage.getSpeaker({ actor: data.actor });
 		const result = {
-			formula: `Difficulty: ${data.difficulty} (Incapacitated)`,
-			total: "Automatic Fail (Incapacitated)",
+			formula: game.i18n.format("USR.RollFormulaIncapacitated", {
+				difficulty: data.difficulty,
+			}),
+			total: game.i18n.localize("USR.RollAutoFailIncapacitated"),
 			dice: [],
 			successes: 0,
 			damageModifier: damageMod,
@@ -140,7 +142,7 @@ export async function usrRoll(data) {
 
 		const magazine = data.item.system.magazine ?? 0;
 		if (magazine <= 0) {
-			ui.notifications.error("Magazine is empty! Reload first.");
+			ui.notifications.error(game.i18n.localize("USR.NotifyAmmoEmpty"));
 			// Play custom metallic click sound for empty chamber
 			game.audio.play("systems/usr/assets/sounds/gun_click.wav", {
 				volume: 0.8,
@@ -288,26 +290,29 @@ export async function usrRoll(data) {
 		}
 	}
 
+	let difficultyText = `${result.difficulty}`;
 	if (result.damageModifier !== 0) {
 		const modSign = result.damageModifier > 0 ? "+" : "";
-		result.formula = `Difficulty: ${result.difficulty} (${result.originalDifficulty}${modSign}${result.damageModifier}) / Skill: ${result.skill}`;
-	} else {
-		result.formula = `Difficulty: ${result.difficulty} / Skill: ${result.skill}`;
+		difficultyText += ` (${result.originalDifficulty}${modSign}${result.damageModifier})`;
 	}
+	result.formula = game.i18n.format("USR.RollFormula", {
+		difficulty: difficultyText,
+		skill: result.skill,
+	});
 
 	if (result.specialization > 0) {
 		result.formula += ` (${result.specialization})`;
 	}
 
 	if (result.criticalFailure) {
-		result.total = "Critical Fail";
+		result.total = game.i18n.localize("USR.CriticalFail");
 	} else if (result.successes > 0) {
-		result.total =
-			(result.criticalSuccess ? "Critical " : "") +
-			result.successes +
-			" Successes";
+		result.total = game.i18n.format(
+			result.criticalSuccess ? "USR.CriticalSuccesses" : "USR.Successes",
+			{ count: result.successes },
+		);
 	} else {
-		result.total = "Fail";
+		result.total = game.i18n.localize("USR.Fail");
 	}
 
 	// Critical failures may not be rerolled.
@@ -324,9 +329,7 @@ export async function usrRoll(data) {
 	let willCreateInteraction = false;
 	const isMelee =
 		data.item?.type === "melee" ||
-		(data.item &&
-			!data.item.type &&
-			data.flavor?.toLowerCase().includes("melee"));
+		(data.item && !data.item.type && data.trait === "melee");
 
 	if (data.actor && data.item && data.skipDamage !== true) {
 		const target = game.user.targets.first();
@@ -357,7 +360,7 @@ export async function usrRoll(data) {
 			}
 		}
 		if (result.damageModifier < 0 && result.damageModifier >= -9) {
-			flavor += ` (${result.damageModifier} Damage Penalty)`;
+			flavor += ` ${game.i18n.format("USR.RollDamagePenalty", { modifier: result.damageModifier })}`;
 		}
 		showRoll(roll, result, speaker, flavor);
 	}
@@ -383,7 +386,7 @@ export async function usrRoll(data) {
 						flavor,
 					);
 				} else if (item.type === "melee" && game.combat?.active) {
-					ui.notifications.warn("Please select a target for melee attacks.");
+					ui.notifications.warn(game.i18n.localize("USR.NotifyNoTarget"));
 				}
 
 				// Ranged or out-of-combat untargeted: resolve immediately if hit
@@ -396,8 +399,10 @@ export async function usrRoll(data) {
 						: targetActor
 							? targetActor.name
 							: null;
-					const fireModeLabel =
-						fireMode === "burst" ? "Burst Fire" : "Auto Fire";
+					const fireModeLabel = game.i18n.localize(
+						fireMode === "burst" ? "USR.BurstFireBurst" : "USR.BurstFireAuto",
+					);
+					const stunLabel = game.i18n.localize(usr.wounds.x.label);
 
 					if (result.successes === 0) {
 						// Missed completely!
@@ -407,7 +412,7 @@ export async function usrRoll(data) {
 							roundsFired,
 							hits: [],
 							finalDamage: 0,
-							finalLethality: "Stun",
+							finalLethality: stunLabel,
 							finalLethalityKey: "x",
 							isMiss: true,
 							targetName,
@@ -422,7 +427,10 @@ export async function usrRoll(data) {
 						await ChatMessage.create({
 							content,
 							speaker: ChatMessage.getSpeaker({ actor: data.actor }),
-							flavor: `${foundry.utils.escapeHTML(item.name)} — ${fireModeLabel} Missed`,
+							flavor: game.i18n.format("USR.BurstFlavorMissed", {
+								name: foundry.utils.escapeHTML(item.name),
+								mode: fireModeLabel,
+							}),
 						});
 					} else {
 						// Hit! (successes >= 1)
@@ -445,7 +453,7 @@ export async function usrRoll(data) {
 						const nonDeflectedHits = hits.filter((h) => h.damage > 0);
 
 						let finalDamage = 0;
-						let finalLethality = "Stun";
+						let finalLethality = stunLabel;
 						let finalLethalityKey = "x";
 
 						if (nonDeflectedHits.length > 0) {
@@ -513,7 +521,10 @@ export async function usrRoll(data) {
 						await ChatMessage.create({
 							content,
 							speaker: ChatMessage.getSpeaker({ actor: data.actor }),
-							flavor: `${foundry.utils.escapeHTML(item.name)} — ${fireModeLabel} Damage`,
+							flavor: game.i18n.format("USR.BurstFlavorDamage", {
+								name: foundry.utils.escapeHTML(item.name),
+								mode: fireModeLabel,
+							}),
 						});
 					}
 				} else {
@@ -635,6 +646,9 @@ export async function rollDamage(
 				deflectResult = {
 					hasArmor: true,
 					coverageKey,
+					coverageLabel: game.i18n.localize(
+						`USR.Area${coverageKey.charAt(0).toUpperCase() + coverageKey.slice(1)}`,
+					),
 					maxDie,
 					maxBonus,
 					rollVal,
@@ -665,8 +679,16 @@ export async function rollDamage(
 	let formulaDetail = "";
 	if (deflectResult) {
 		const { totalDeflect, penetration, netDeflect } = deflectResult;
-		formulaString += ` − ${netDeflect} armor`;
-		if (penetration) formulaDetail = `(${totalDeflect} − ${penetration} pen)`;
+		formulaString = game.i18n.format("USR.DamageFormulaArmor", {
+			damage: totalDamage,
+			deflect: netDeflect,
+		});
+		if (penetration) {
+			formulaDetail = game.i18n.format("USR.DamageFormulaPenetration", {
+				deflect: totalDeflect,
+				penetration,
+			});
+		}
 	}
 
 	const result = {
@@ -698,7 +720,9 @@ export async function rollDamage(
 	const messageData = {
 		content,
 		speaker: ChatMessage.getSpeaker({ actor }),
-		flavor: `${foundry.utils.escapeHTML(item.name)} - Damage & Location`,
+		flavor: game.i18n.format("USR.DamageFlavor", {
+			name: foundry.utils.escapeHTML(item.name),
+		}),
 	};
 
 	return ChatMessage.create(messageData);
@@ -771,7 +795,7 @@ export async function createCombatInteraction(
 	const messageData = {
 		content,
 		speaker: ChatMessage.getSpeaker({ actor: attacker }),
-		flavor: flavor || "Melee Attack - Waiting for Defense",
+		flavor: flavor || game.i18n.localize("USR.RollWaitingForDefense"),
 		flags: {
 			usr: {
 				attackData: data,
@@ -915,7 +939,12 @@ export async function rollXp({ actor, trait: traitKey, spec: specTitle }) {
 	await roll.toMessage(
 		{
 			speaker: ChatMessage.getSpeaker({ actor }),
-			flavor: `Roll for XP on ${name} (Level ${originalValue}). Needs > ${needed}: <strong>${isSuccess ? "Success!" : "Failure"}</strong>`,
+			flavor: game.i18n.format("USR.XpRollFlavor", {
+				name,
+				level: originalValue,
+				needed,
+				result: game.i18n.localize(isSuccess ? "USR.XpSuccess" : "USR.XpFailure"),
+			}),
 		},
 		messageModeOptions(),
 	);
@@ -934,8 +963,8 @@ export function rollChip(actor, dice = 1) {
 			type: "d6",
 			dice: [],
 			successes: roll.total,
-			formula: `${dice}D6 against ${total} chips.`,
-			total: "No Chip",
+			formula: game.i18n.format("USR.RollChipFormula", { dice, total }),
+			total: game.i18n.localize("USR.RollNoChip"),
 		};
 		for (const die of roll.dice[0].results) {
 			result.dice.push({ value: die.result, success: die.result > total });
@@ -953,30 +982,30 @@ export function rollChip(actor, dice = 1) {
 				switch (chip.total) {
 					case 1:
 						newChips.white++;
-						result.total = "White Chip";
+						result.total = game.i18n.localize("USR.ChipWhite");
 						break;
 					case 2:
 						newChips.green++;
-						result.total = "Green Chip";
+						result.total = game.i18n.localize("USR.ChipGreen");
 						break;
 					case 3:
 						newChips.blue++;
-						result.total = "Blue Chip";
+						result.total = game.i18n.localize("USR.ChipBlue");
 						break;
 					case 4:
 						newChips.red++;
-						result.total = "Red Chip";
+						result.total = game.i18n.localize("USR.ChipRed");
 						break;
 					case 5:
 						newChips.black++;
-						result.total = "Black Chip";
+						result.total = game.i18n.localize("USR.ChipBlack");
 						break;
 				}
 				actor.update({ "system.chips": newChips });
-				showRoll(roll, result, speaker, "Fate Chip");
+				showRoll(roll, result, speaker, game.i18n.localize("USR.FateChip"));
 			});
 		} else {
-			showRoll(roll, result, speaker, "Fate Chip");
+			showRoll(roll, result, speaker, game.i18n.localize("USR.FateChip"));
 		}
 	});
 }
@@ -993,9 +1022,11 @@ export async function handleReroll(message, actor, rollData, chipType) {
 	const chipCount = actor.system.chips?.[chipKey] ?? 0;
 	if (chipCount <= 0) {
 		ui.notifications.error(
-			chipKey === "green"
-				? "You don't have any Green Fate Chips left!"
-				: "You don't have any White Fate Chips left!",
+			game.i18n.format("USR.NotifyNoChips", {
+				chip: game.i18n.localize(
+					chipKey === "green" ? "USR.ChipGreen" : "USR.ChipWhite",
+				),
+			}),
 		);
 		return;
 	}
@@ -1031,6 +1062,8 @@ export async function handleReroll(message, actor, rollData, chipType) {
 		roundsFired: rollData.roundsFired,
 		skipDamage: rollData.skipDamage === true,
 		awardUsage: false,
-		flavor: `${rollData.flavor} (${isGreen ? "Green" : "White"} Chip Reroll)`,
+		flavor: `${rollData.flavor} ${game.i18n.format("USR.RerollFlavor", {
+			chip: game.i18n.localize(isGreen ? "USR.ChipGreen" : "USR.ChipWhite"),
+		})}`,
 	});
 }

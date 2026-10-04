@@ -1,6 +1,6 @@
 <div class="usr dice-roll damage-roll">
 	<div class="dice-result">
-		<div class="dice-formula">Hit Location (2d10)</div>
+		<div class="dice-formula">{{localize "USR.HitLocation"}} (2d10)</div>
 		<div class="dice-tooltip">
 			<section class="tooltip-part">
 				<div class="dice">
@@ -19,48 +19,52 @@
 		<div class="damage-details">
 			{{#if targetName}}
 			<div class="detail-row target-name">
-				<span class="label">Target:</span>
+				<span class="label">{{localize "USR.Target"}}:</span>
 				<span class="value" style="font-weight: bold">{{targetName}}</span>
 			</div>
 			{{/if}}
 			<div class="detail-row">
-				<span class="label">Location:</span>
+				<span class="label">{{localize "USR.Location"}}:</span>
 				<span class="value">{{location}}</span>
 			</div>
 			<div class="detail-row">
-				<span class="label">Lethality:</span>
+				<span class="label">{{localize "USR.Lethality"}}:</span>
 				<span class="value lethality-{{lethalityKey}}">{{lethality}}</span>
 			</div>
 			<div class="detail-row">
-				<span class="label">Total Attack Damage:</span>
+				<span class="label">{{localize "USR.DamageTotalAttack"}}:</span>
 				<span class="value"
 					>{{totalDamage}} ({{baseDamage}} + {{bonusDamage}})</span
 				>
 			</div>
 			{{#if deflectResult}}
 			<div class="detail-row armor-deflect">
-				<span class="label">Armor Roll ({{deflectResult.coverageKey}}):</span>
+				<span class="label"
+					>{{localize "USR.DamageArmorRoll" location=deflectResult.coverageLabel}}:</span
+				>
 				<span class="value"
 					>{{deflectResult.rollFormula}} = {{deflectResult.totalDeflect}}</span
 				>
 			</div>
 			{{#if deflectResult.penetration}}
 			<div class="detail-row armor-penetration">
-				<span class="label">Penetration:</span>
+				<span class="label">{{localize "USR.DamagePenetration"}}:</span>
 				<span class="value"
-					>-{{deflectResult.penetration}} (Net:
-					{{deflectResult.netDeflect}})</span
+					>-{{deflectResult.penetration}} ({{localize "USR.DamageNet"
+					value=deflectResult.netDeflect}})</span
 				>
 			</div>
 			{{else}}
 			<div class="detail-row armor-penetration">
-				<span class="label">Net Deflect:</span>
+				<span class="label">{{localize "USR.DamageNetDeflect"}}:</span>
 				<span class="value">-{{deflectResult.netDeflect}}</span>
 			</div>
 			{{/if}} {{/if}} {{#if (eq damage 0)}}
-			<div class="dice-total damage-total deflected">Deflected</div>
+			<div class="dice-total damage-total deflected">{{localize "USR.Deflected"}}</div>
 			{{else}}
-			<div class="dice-total damage-total">{{damage}} {{lethality}} Damage</div>
+			<div class="dice-total damage-total">
+				{{localize "USR.DamageResult" damage=damage lethality=lethality}}
+			</div>
 			{{/if}}
 		</div>
 	</div>
