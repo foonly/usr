@@ -547,13 +547,24 @@ Hooks.on("refreshToken", (token) => {
 		return;
 	}
 
-	if (!token.usrPosition) {
+	// Recreate the container if a token redraw destroyed or removed it.
+	if (
+		!token.usrPosition ||
+		token.usrPosition.destroyed ||
+		token.usrPosition.parent !== token
+	) {
 		token.usrPosition = token.addChild(new PIXI.Container());
 	}
 	token.usrPosition.visible = true;
+
+	// refreshToken fires often (e.g. while animating), so only redraw when
+	// the position or the token size changed.
+	const position = combatant.getFlag("usr", "position") ?? 4;
+	const drawKey = `${position}:${token.w}:${token.h}`;
+	if (token.usrPosition.usrDrawKey === drawKey) return;
+	token.usrPosition.usrDrawKey = drawKey;
 	token.usrPosition.removeChildren().forEach((c) => c.destroy());
 
-	const position = combatant.getFlag("usr", "position") ?? 4;
 	const w = 8;
 	const h = 8;
 	const g = 2;
