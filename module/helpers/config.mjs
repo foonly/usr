@@ -1,22 +1,5 @@
 export const usr = {};
 
-/**
- * The set of Ability Scores used within the system.
- * @type {Object}
- */
-
-usr.difficulty = [
-	{ label: "6 - Routine", dice: 6, active: false },
-	{ label: "5 - Easy", dice: 5, active: false },
-	{ label: "4 - Normal", dice: 4, active: true },
-	{ label: "3 - Tricky", dice: 3, active: false },
-	{ label: "2 - Hard", dice: 2, active: false },
-	{ label: "1 - Very Hard", dice: 1, active: false },
-	{ label: "*2 - Extremely Hard", dice: -2, active: false },
-	{ label: "*3 - Special", dice: -3, active: false },
-	{ label: "*4 - Special", dice: -4, active: false },
-];
-
 usr.damageModifier = [
 	0, // 0
 	0, // 1
@@ -34,14 +17,12 @@ usr.damageModifier = [
 ];
 
 usr.wounds = {
-	x: { label: "Stun", hp: 0 },
-	l: { label: "Light", hp: 3 },
-	m: { label: "Moderate", hp: 7 },
-	s: { label: "Serious", hp: 12 },
-	d: { label: "Deadly", hp: 16 },
+	x: { label: "USR.LethalityStun", hp: 0 },
+	l: { label: "USR.LethalityLight", hp: 3 },
+	m: { label: "USR.LethalityModerate", hp: 7 },
+	s: { label: "USR.LethalitySerious", hp: 12 },
+	d: { label: "USR.LethalityDeadly", hp: 16 },
 };
-
-usr.health = ["Healthy", "Stable", "Unstable", "Critical", "Dead"];
 
 usr.speak = ["None", "Basic", "Good", "Advanced"];
 
@@ -330,24 +311,24 @@ usr.traumaSubTable = {
 };
 
 usr.hitLocationMelee = [
-	{ roll: [2], label: "Head A", diceCost: -3, lethality: 2 },
-	{ roll: [3], label: "Head B", diceCost: -3, lethality: 1 },
-	{ roll: [4], label: "Arms B", diceCost: -2, lethality: -2 },
-	{ roll: [5, 6, 7], label: "Arms A", diceCost: -2, lethality: -1 },
-	{ roll: [8, 9, 10, 11, 12], label: "Torso A", diceCost: -1, lethality: 1 },
-	{ roll: [13, 14], label: "Torso B", diceCost: -1, lethality: 0 },
-	{ roll: [15, 16, 17, 18], label: "Legs B", diceCost: -2, lethality: -1 },
-	{ roll: [19, 20], label: "Legs A", diceCost: -2, lethality: 0 },
+	{ roll: [2], label: "USR.LocationHeadA", area: "head", diceCost: -3, lethality: 2 },
+	{ roll: [3], label: "USR.LocationHeadB", area: "head", diceCost: -3, lethality: 1 },
+	{ roll: [4], label: "USR.LocationArmsB", area: "arms", diceCost: -2, lethality: -2 },
+	{ roll: [5, 6, 7], label: "USR.LocationArmsA", area: "arms", diceCost: -2, lethality: -1 },
+	{ roll: [8, 9, 10, 11, 12], label: "USR.LocationTorsoA", area: "torso", diceCost: -1, lethality: 1 },
+	{ roll: [13, 14], label: "USR.LocationTorsoB", area: "torso", diceCost: -1, lethality: 0 },
+	{ roll: [15, 16, 17, 18], label: "USR.LocationLegsB", area: "legs", diceCost: -2, lethality: -1 },
+	{ roll: [19, 20], label: "USR.LocationLegsA", area: "legs", diceCost: -2, lethality: 0 },
 ];
 
 usr.hitLocationRanged = [
-	{ roll: [2], label: "Head A", lethality: "d" },
-	{ roll: [3], label: "Head B", lethality: "s" },
-	{ roll: [4, 5, 6], label: "Arms A", lethality: "m" },
-	{ roll: [7], label: "Arms B", lethality: "l" },
-	{ roll: [8], label: "Torso A", lethality: "d" },
-	{ roll: [9, 10, 11, 12], label: "Torso B", lethality: "s" },
-	{ roll: [13, 14], label: "Torso C", lethality: "m" },
-	{ roll: [15, 16, 17, 18], label: "Legs B", lethality: "m" },
-	{ roll: [19, 20], label: "Legs A", lethality: "s" },
+	{ roll: [2], label: "USR.LocationHeadA", area: "head", lethality: "d" },
+	{ roll: [3], label: "USR.LocationHeadB", area: "head", lethality: "s" },
+	{ roll: [4, 5, 6], label: "USR.LocationArmsA", area: "arms", lethality: "m" },
+	{ roll: [7], label: "USR.LocationArmsB", area: "arms", lethality: "l" },
+	{ roll: [8], label: "USR.LocationTorsoA", area: "torso", lethality: "d" },
+	{ roll: [9, 10, 11, 12], label: "USR.LocationTorsoB", area: "torso", lethality: "s" },
+	{ roll: [13, 14], label: "USR.LocationTorsoC", area: "torso", lethality: "m" },
+	{ roll: [15, 16, 17, 18], label: "USR.LocationLegsB", area: "legs", lethality: "m" },
+	{ roll: [19, 20], label: "USR.LocationLegsA", area: "legs", lethality: "s" },
 ];

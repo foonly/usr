@@ -283,5 +283,16 @@
 	"USR.TraumaLegsScar": "Deep scar tissue along the thigh or calf. Purely narrative; no mechanical penalty.",
 	"USR.TraumaLegsFracture": "Shattered knee or ankle resulting in a permanent, pronounced limp. Permanently lose -1 to Mobility.",
 	"USR.TraumaLegsNerve": "Sciatic nerve damage or localized motor deficits. Permanently lose -1 to Initiative.",
-	"USR.TraumaLegsMaim": "Severely crippled or entirely missing leg. Permanently lose -1 to Fortitude and -1 to Mobility. Top running speed capabilities are permanently halved."
+	"USR.TraumaLegsMaim": "Severely crippled or entirely missing leg. Permanently lose -1 to Fortitude and -1 to Mobility. Top running speed capabilities are permanently halved.",
+
+	"USR.Unknown": "Unknown",
+	"USR.LocationHeadA": "Head A",
+	"USR.LocationHeadB": "Head B",
+	"USR.LocationArmsA": "Arms A",
+	"USR.LocationArmsB": "Arms B",
+	"USR.LocationTorsoA": "Torso A",
+	"USR.LocationTorsoB": "Torso B",
+	"USR.LocationTorsoC": "Torso C",
+	"USR.LocationLegsA": "Legs A",
+	"USR.LocationLegsB": "Legs B"
 }

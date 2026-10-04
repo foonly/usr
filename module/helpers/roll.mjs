@@ -591,12 +591,7 @@ export async function rollDamage(
 
 	let deflectResult = null;
 	if (targetActor && item.type === "ranged" && location) {
-		const locationLabel = location.label.toLowerCase();
-		let coverageKey = null;
-		if (locationLabel.includes("head")) coverageKey = "head";
-		else if (locationLabel.includes("torso")) coverageKey = "torso";
-		else if (locationLabel.includes("arms")) coverageKey = "arms";
-		else if (locationLabel.includes("legs")) coverageKey = "legs";
+		const coverageKey = location.area ?? null;
 
 		if (coverageKey) {
 			const equippedArmors = targetActor.items.filter(
@@ -676,8 +671,8 @@ export async function rollDamage(
 
 	const result = {
 		item: item.toObject ? item.toObject(false) : item,
-		location: location?.label ?? "Unknown",
-		lethality: usr.wounds[lethalityKey]?.label ?? "Unknown",
+		location: game.i18n.localize(location?.label ?? "USR.Unknown"),
+		lethality: game.i18n.localize(usr.wounds[lethalityKey]?.label ?? "USR.Unknown"),
 		lethalityKey: lethalityKey,
 		damage: finalDamage,
 		baseDamage: item.system.damage,
