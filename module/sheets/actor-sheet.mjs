@@ -505,7 +505,7 @@ export class usrActorSheet extends HandlebarsApplicationMixin(ActorSheet) {
 			event.preventDefault();
 			const element = event.currentTarget;
 			const item = this.actor.items.get(element.dataset.itemId);
-			await item?.delete();
+			await item?.deleteDialog();
 		});
 
 		on(".item-toggle-equipped", async (event) => {
