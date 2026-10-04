@@ -38,8 +38,9 @@ export class usrItem extends Item {
 			armor: "icons/equipment/chest/breastplate-layered-steel.webp",
 		};
 
-		if (!data.img || data.img === CONST.DEFAULT_TOKEN) {
-			this.updateSource({ img: imgMap[data.type] });
+		const img = imgMap[data.type];
+		if (img && (!data.img || data.img === this.constructor.DEFAULT_ICON)) {
+			this.updateSource({ img });
 		}
 	}
 
