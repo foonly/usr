@@ -1,5 +1,5 @@
 <div class="entry">
-	<label for="wound">Damage Type:</label>
+	<label for="wound">{{localize "USR.DamageType"}}:</label>
 	<select id="wound">
 		{{#each wounds as | wound type | }}
 		<option value="{{type}}">{{localize label}}</option>
@@ -7,29 +7,29 @@
 	</select>
 </div>
 <div class="entry">
-	<label for="location">Hit Location:</label>
+	<label for="location">{{localize "USR.HitLocation"}}:</label>
 	<select id="location">
-		<option value="none">Not Defined</option>
-		<option value="head">Head</option>
-		<option value="arms">Arms</option>
-		<option value="torso">Torso</option>
-		<option value="legs">Legs</option>
+		<option value="none">{{localize "USR.AreaNone"}}</option>
+		<option value="head">{{localize "USR.AreaHead"}}</option>
+		<option value="arms">{{localize "USR.AreaArms"}}</option>
+		<option value="torso">{{localize "USR.AreaTorso"}}</option>
+		<option value="legs">{{localize "USR.AreaLegs"}}</option>
 	</select>
 </div>
 <div class="entry">
-	<label for="add-damage">Damage Amount:</label>
+	<label for="add-damage">{{localize "USR.DamageAmount"}}:</label>
 	<input
 		id="add-damage"
 		name="damage"
 		min="0"
 		type="number"
-		placeholder="Damage"
+		placeholder="{{localize 'USR.Damage'}}"
 		data-dtype="Number"
 	/>
 </div>
 {{#if (gt redChips 0)}}
 <div class="entry">
-	<label for="spend-red">Spend Red Chip (Halve Damage):</label>
+	<label for="spend-red">{{localize "USR.DamageSpendRedChip"}}:</label>
 	<input type="checkbox" id="spend-red" />
 </div>
 {{/if}}

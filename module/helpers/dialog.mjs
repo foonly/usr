@@ -19,28 +19,28 @@ export async function useChip(data) {
 		const buttons = [
 			{
 				action: "negate",
-				label: "Negate Damage (Pre-Resist)",
+				label: game.i18n.localize("USR.ChipRedNegate"),
 				icon: "fa-solid fa-shield-halved",
 				callback: () => "negate",
 			},
 			{
 				action: "adrenaline",
-				label: "Adrenaline Clench (Reduce Bleeding)",
+				label: game.i18n.localize("USR.ChipRedAdrenaline"),
 				icon: "fa-solid fa-heart-pulse",
 				disabled: !canAdrenaline,
 				callback: () => "adrenaline",
 			},
 			{
 				action: "generic",
-				label: "Other / Narrative",
+				label: game.i18n.localize("USR.ChipRedOther"),
 				icon: "fa-solid fa-dice",
 				callback: () => "generic",
 			},
 		];
 
 		const action = await DialogV2.wait({
-			window: { title: "Use Red Fate Chip" },
-			content: "<p>Select how you want to use your Red Chip:</p>",
+			window: { title: game.i18n.localize("USR.ChipRedDialogTitle") },
+			content: `<p>${game.i18n.localize("USR.ChipRedDialogContent")}</p>`,
 			buttons,
 			classes: ["usr", "dialog"],
 			rejectClose: false,
@@ -56,18 +56,22 @@ export async function useChip(data) {
 				"system.bleeding": newBleeding,
 				"system.chips.red": actor.system.chips.red - 1,
 			});
-			return "Adrenaline Clench (Reduced Bleeding)";
+			return game.i18n.localize("USR.ChipRedAdrenalineUsed");
 		}
 
 		// For negate or generic, we just subtract the chip and return the label
 		await actor.update({ "system.chips.red": actor.system.chips.red - 1 });
 		return action === "negate"
-			? "Damage Negation (Halve Incoming Damage)"
-			: "Red Fate Chip";
+			? game.i18n.localize("USR.ChipRedNegateUsed")
+			: game.i18n.localize("USR.ChipRedFate");
 	}
 
 	const confirmation = await DialogV2.confirm({
-		content: `Are you sure you want to use your ${data.type} chip?`,
+		content: game.i18n.format("USR.ChipUseConfirm", {
+			chip: game.i18n.localize(
+				`USR.Chip${data.type.charAt(0).toUpperCase() + data.type.slice(1)}`,
+			),
+		}),
 		rejectClose: false,
 	});
 
@@ -108,7 +112,7 @@ export async function editAsset(actor, index = -1) {
 	return new DialogV2({
 		classes: ["usr", "dialog", "language"],
 		window: {
-			title: "Asset",
+			title: game.i18n.localize("USR.Asset"),
 		},
 		content,
 		buttons: [
@@ -160,10 +164,10 @@ export async function editLanguage(actor, index = -1) {
 		{
 			name,
 			speakList: usr.speak.map((label, i) => {
-				return { label, active: i === speak };
+				return { label: game.i18n.localize(label), active: i === speak };
 			}),
 			writeList: usr.write.map((label, i) => {
-				return { label, active: i === write };
+				return { label: game.i18n.localize(label), active: i === write };
 			}),
 		},
 	);
@@ -171,7 +175,7 @@ export async function editLanguage(actor, index = -1) {
 	return new DialogV2({
 		classes: ["usr", "dialog", "language"],
 		window: {
-			title: "Language",
+			title: game.i18n.localize("USR.Language"),
 		},
 		content,
 		buttons: [
@@ -265,7 +269,7 @@ export async function editKnowledge(actor, index = -1) {
 			name,
 			categories,
 			levelList: usr.knowledge.map((label, i) => {
-				return { label, active: i === level };
+				return { label: game.i18n.localize(label), active: i === level };
 			}),
 			showApproval: game.user.isGM,
 			approved,
@@ -275,7 +279,7 @@ export async function editKnowledge(actor, index = -1) {
 	return new DialogV2({
 		classes: ["usr", "dialog", "knowledge"],
 		window: {
-			title: "Knowledge",
+			title: game.i18n.localize("USR.Knowledge"),
 		},
 		content,
 		buttons: [

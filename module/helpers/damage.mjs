@@ -25,14 +25,14 @@ export async function addHealingPoints(actor) {
 	return new DialogV2({
 		classes: ["usr", "dialog", "heal"],
 		window: {
-			title: "Add Healing Points",
+			title: game.i18n.localize("USR.HealDialogTitle"),
 		},
 		content,
 		buttons: [
 			{
 				action: "heal",
 				icon: "fa-solid fa-mortar-pestle",
-				label: "Heal",
+				label: game.i18n.localize("USR.Heal"),
 				default: true,
 				callback: (_event, _button, dialog) => {
 					let total = 0;
@@ -48,7 +48,7 @@ export async function addHealingPoints(actor) {
 					);
 					if (!canHealWounds && hasWounds) {
 						ui.notifications.info(
-							"The Blood Pool must be full before Healing Points can clear wounds.",
+							game.i18n.localize("USR.NotifyBloodPoolNotFull"),
 						);
 					}
 
@@ -103,8 +103,8 @@ async function applyRedChipMitigation(actor, args) {
 			args.amount -= Math.floor(args.amount / 2);
 			ChatMessage.create({
 				speaker: ChatMessage.getSpeaker({ actor }),
-				content: "Spent a Red Chip to negate half the damage.",
-				flavor: "Fate Chip Mitigation",
+				content: game.i18n.localize("USR.ChipRedNegatedHalf"),
+				flavor: game.i18n.localize("USR.ChipMitigation"),
 			});
 		}
 	}
@@ -122,14 +122,14 @@ export async function addDamage(actor) {
 	return new DialogV2({
 		classes: ["usr", "dialog", "damage"],
 		window: {
-			title: "Take Damage",
+			title: game.i18n.localize("USR.TakeDamage"),
 		},
 		content,
 		buttons: [
 			{
 				action: "damage",
 				icon: "fa-solid fa-burst",
-				label: "Damage",
+				label: game.i18n.localize("USR.Damage"),
 				callback: async (_event, _button, dialog) => {
 					const args = getArgs(dialog);
 					if (args.amount <= 0) return;
@@ -143,7 +143,7 @@ export async function addDamage(actor) {
 			{
 				action: "resist",
 				icon: "fa-solid fa-person-burst",
-				label: "Resist",
+				label: game.i18n.localize("USR.Resist"),
 				default: true,
 				callback: async (_event, _button, dialog) => {
 					const args = getArgs(dialog);
@@ -158,7 +158,7 @@ export async function addDamage(actor) {
 
 function resistDamage(amount, type, actor, location = "none") {
 	const resist = actor.system.damage.resistance[type];
-	const wound = usr.wounds[type];
+	const woundLabel = game.i18n.localize(usr.wounds[type].label);
 
 	new Roll(`${amount}d10`).evaluate().then((roll) => {
 		const result = {
@@ -168,7 +168,10 @@ function resistDamage(amount, type, actor, location = "none") {
 			dice: [],
 			successes: 0,
 			critical: false,
-			formula: `Rolling against ${resist} for ${wound.label}.`,
+			formula: game.i18n.format("USR.ResistFormula", {
+				resist,
+				wound: woundLabel,
+			}),
 			total: "",
 		};
 
@@ -182,14 +185,17 @@ function resistDamage(amount, type, actor, location = "none") {
 			}
 		}
 		let remaining = amount - result.successes;
-		result.total = `${remaining} of ${amount} Remaining`;
+		result.total = game.i18n.format("USR.ResistRemaining", {
+			remaining,
+			amount,
+		});
 
 		const speaker = ChatMessage.getSpeaker({ actor: actor });
 		showRoll(
 			roll,
 			result,
 			speaker,
-			`Resisting ${amount} ${wound.label} damage.`,
+			game.i18n.format("USR.ResistFlavor", { amount, wound: woundLabel }),
 		);
 
 		if (remaining > 0) {
@@ -217,8 +223,8 @@ export async function triggerTraumaCheck(
 		const redChips = actor.system.chips?.red ?? 0;
 		if (redChips > 0) {
 			const spend = await DialogV2.confirm({
-				window: { title: "Negate Trauma Roll?" },
-				content: `<p>You have ${redChips} Red Chips. Spend one to skip this Trauma Roll?</p>`,
+				window: { title: game.i18n.localize("USR.TraumaNegateTitle") },
+				content: `<p>${game.i18n.format("USR.TraumaNegateContent", { count: redChips })}</p>`,
 				classes: ["usr", "dialog"],
 			});
 
@@ -226,8 +232,8 @@ export async function triggerTraumaCheck(
 				await actor.update({ "system.chips.red": redChips - 1 });
 				ChatMessage.create({
 					speaker: ChatMessage.getSpeaker({ actor }),
-					content: "Spent a Red Chip to negate the Trauma Roll.",
-					flavor: "Fate Chip Mitigation",
+					content: game.i18n.localize("USR.ChipRedNegatedTrauma"),
+					flavor: game.i18n.localize("USR.ChipMitigation"),
 				});
 				return;
 			}
@@ -268,7 +274,7 @@ export async function triggerTraumaCheck(
 			});
 			bloodRoll.toMessage({
 				speaker: ChatMessage.getSpeaker({ actor }),
-				flavor: "Blood Loss from Death's Door",
+				flavor: game.i18n.localize("USR.TraumaBloodLoss"),
 			});
 		}
 
@@ -276,7 +282,7 @@ export async function triggerTraumaCheck(
 		const localizedLabel = game.i18n.localize(result.label);
 		const title = localizedLabel.includes(":")
 			? localizedLabel.split(":")[0]
-			: "Trauma Check";
+			: game.i18n.localize("USR.TraumaCheck");
 
 		// Sub-table mapping for locations
 		const subTableKeyMap = {
@@ -297,21 +303,24 @@ export async function triggerTraumaCheck(
 			}
 		}
 
+		const locationLabel = game.i18n.localize(
+			`USR.Area${location.charAt(0).toUpperCase() + location.slice(1)}`,
+		);
 		const content = `
 			<div class="trauma-roll">
-				<h3>Trauma Check: ${title}</h3>
-				<p><strong>Roll:</strong> ${roll.formula} = ${total}</p>
+				<h3>${game.i18n.format("USR.TraumaCheckTitle", { title })}</h3>
+				<p><strong>${game.i18n.localize("USR.TraumaRoll")}:</strong> ${roll.formula} = ${total}</p>
 				<p>${localizedLabel}</p>
-				${location !== "none" ? `<p><strong>Hit Location:</strong> ${location.charAt(0).toUpperCase() + location.slice(1)}</p>` : ""}
-				${subTableText ? `<div class="trauma-subeffect" style="margin-top: 0.5rem; padding: 0.4rem; background: rgba(0,0,0,0.15); border-left: 2px solid var(--usr-accent); border-radius: 2px;"><p><strong>Location Specific Injury:</strong> ${subTableText}</p></div>` : ""}
-				<p><strong>Systemic Bleeding:</strong> ${game.i18n.localize(`USR.Bleeding${result.bleeding.charAt(0).toUpperCase() + result.bleeding.slice(1)}`)}</p>
+				${location !== "none" ? `<p><strong>${game.i18n.localize("USR.HitLocation")}:</strong> ${locationLabel}</p>` : ""}
+				${subTableText ? `<div class="trauma-subeffect" style="margin-top: 0.5rem; padding: 0.4rem; background: rgba(0,0,0,0.15); border-left: 2px solid var(--usr-accent); border-radius: 2px;"><p><strong>${game.i18n.localize("USR.TraumaLocationInjury")}:</strong> ${subTableText}</p></div>` : ""}
+				<p><strong>${game.i18n.localize("USR.TraumaSystemicBleeding")}:</strong> ${game.i18n.localize(`USR.Bleeding${result.bleeding.charAt(0).toUpperCase() + result.bleeding.slice(1)}`)}</p>
 			</div>
 		`;
 
 		await roll.toMessage(
 			{
 				speaker,
-				flavor: "Trauma Check",
+				flavor: game.i18n.localize("USR.TraumaCheck"),
 				content,
 			},
 			messageModeOptions(),
@@ -326,15 +335,21 @@ export async function triggerTraumaCheck(
 
 function setDamage(amount, type, actor) {
 	const health = foundry.utils.deepClone(actor.system.health);
-	const wound = usr.wounds[type];
 	health[type] += amount;
 
 	actor.update({ "system.health": health });
 
 	const speaker = ChatMessage.getSpeaker({ actor });
-	const content = `${amount} boxes of ${wound.label} damage.`;
+	const content = game.i18n.format("USR.DamageReceived", {
+		amount,
+		wound: game.i18n.localize(usr.wounds[type].label),
+	});
 	ChatMessage.create(
-		{ content, speaker, flavor: "Received Damage" },
+		{
+			content,
+			speaker,
+			flavor: game.i18n.localize("USR.DamageReceivedFlavor"),
+		},
 		messageModeOptions(),
 	);
 }
