@@ -9,7 +9,7 @@ function getDialogValue(dialog, selector) {
 }
 
 export function removeStun(actor) {
-	const health = actor.system.health;
+	const health = foundry.utils.deepClone(actor.system.health);
 	if (health.x > 0) {
 		health.x--;
 		actor.update({ "system.health": health });
@@ -325,7 +325,7 @@ export async function triggerTraumaCheck(
 }
 
 function setDamage(amount, type, actor) {
-	const health = actor.system.health;
+	const health = foundry.utils.deepClone(actor.system.health);
 	const wound = usr.wounds[type];
 	health[type] += amount;
 

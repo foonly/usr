@@ -91,7 +91,7 @@ export async function useChip(data) {
 }
 
 export async function editAsset(actor, index = -1) {
-	const assets = actor.system.assets ?? [];
+	const assets = foundry.utils.deepClone(actor.system.assets ?? []);
 	let name = "";
 	let amount = 0;
 	if (index > -1) {
@@ -144,7 +144,7 @@ export async function editAsset(actor, index = -1) {
 }
 
 export async function editLanguage(actor, index = -1) {
-	const languages = actor.system.languages ?? [];
+	const languages = foundry.utils.deepClone(actor.system.languages ?? []);
 	let name = "";
 	let speak = 0;
 	let write = 0;
@@ -230,7 +230,7 @@ function languageSort(a, b) {
 }
 
 export async function editKnowledge(actor, index = -1) {
-	const knowledge = actor.system.knowledge ?? [];
+	const knowledge = foundry.utils.deepClone(actor.system.knowledge ?? []);
 	let name = "";
 	let level = 0;
 	let approved = true;
