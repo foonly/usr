@@ -7,7 +7,8 @@ import { usrRoll } from "../helpers/roll.mjs";
 export class usrCombatant extends Combatant {
 	/** @inheritdoc */
 	async _preCreate(data, options, user) {
-		await super._preCreate(data, options, user);
+		const allowed = await super._preCreate(data, options, user);
+		if (allowed === false) return false;
 		this.updateSource({ "flags.usr.position": 4 });
 	}
 
@@ -32,14 +33,17 @@ export class usrCombatant extends Combatant {
 		}
 
 		let diceBonus = 0;
+		let positionChanged = false;
 		if (action.boostType === "initiative" && action.boostAmount > 0) {
 			const amount = Math.min(action.boostAmount, position);
 			diceBonus = amount;
 			position -= amount;
-			await this.setFlag("usr", "position", position);
+			positionChanged = amount > 0;
 		}
 
-		const stanceLabel = game.i18n.localize(`USR.Stance${stance.capitalize()}`);
+		const stanceLabel = game.i18n.localize(
+			`USR.Stance${stance.charAt(0).toUpperCase()}${stance.slice(1)}`,
+		);
 		const flavor = diceBonus
 			? game.i18n.format("USR.CombatInitiativeFlavorBoost", {
 					stance: stanceLabel,
@@ -67,16 +71,15 @@ export class usrCombatant extends Combatant {
 		if (action.boostType === "position" && successes > 0) {
 			successes -= 1;
 			position = Math.min(position + 1, 5);
-			await this.setFlag("usr", "position", position);
-
-			// If reduced to 0, it counts as failed initiative
-			if (successes === 0) {
-				// We can add a message or just let it be 0
-			}
+			positionChanged = true;
 		}
 
-		// Update initiative in the combatant document
-		await this.update({ initiative: successes });
+		// Batch position and initiative updates into a single DB write
+		const updates = { initiative: successes };
+		if (positionChanged) {
+			updates["flags.usr.position"] = position;
+		}
+		await this.update(updates);
 
 		return this;
 	}

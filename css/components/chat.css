@@ -277,6 +277,105 @@
 	strong {
 		color: var(--usr-text-strong);
 	}
+
+	.trauma-subeffect {
+		margin-top: 0.5rem;
+		padding: 0.4rem;
+		background: rgba(0, 0, 0, 0.15);
+		border-left: 2px solid var(--usr-accent);
+		border-radius: 2px;
+	}
+}
+
+.chat-message .usr.burst-damage-roll {
+	.burst-header {
+		font-weight: bold;
+		font-size: 1.1em;
+		border-bottom: 1px solid var(--usr-border);
+		padding-bottom: 4px;
+		margin-bottom: 8px;
+
+		.target-name {
+			font-size: 0.85em;
+			font-weight: normal;
+			color: var(--usr-text-muted);
+			margin-top: 4px;
+		}
+
+		.target-value {
+			font-weight: bold;
+			color: var(--usr-text-strong);
+		}
+	}
+
+	.hits-title {
+		margin: 0 0 6px 0;
+		font-weight: bold;
+		font-size: 0.9em;
+		text-transform: uppercase;
+		color: var(--usr-text-muted);
+	}
+
+	.hits-list {
+		margin-bottom: 12px;
+		display: flex;
+		flex-direction: column;
+		gap: 4px;
+
+		.detail-row {
+			display: flex;
+			justify-content: space-between;
+			padding: 2px 0;
+			align-items: center;
+
+			.label {
+				color: var(--usr-text-muted);
+				flex: 1 1 35%;
+			}
+
+			.formula-str {
+				font-size: 0.85em;
+				font-weight: normal;
+				color: var(--usr-text-muted);
+				flex: 1 1 30%;
+				text-align: center;
+			}
+
+			.hit-result {
+				flex: 1 1 35%;
+				text-align: right;
+			}
+
+			.value {
+				font-weight: bold;
+
+				&.deflected {
+					color: #c94c4c;
+					font-style: italic;
+				}
+			}
+		}
+	}
+
+	.final-merged-damage.has-hits {
+		border-top: 2px dashed var(--usr-border);
+		padding-top: 10px;
+		margin-top: 8px;
+	}
+
+	.damage-total {
+		text-align: center;
+		font-size: 1.5em;
+		font-weight: bold;
+		color: var(--usr-text-strong);
+
+		&.missed,
+		&.deflected {
+			color: #c94c4c;
+			text-transform: uppercase;
+			letter-spacing: 0.05em;
+		}
+	}
 }
 
 /* Compatibility with Foundry VTT legacy chat log theme */

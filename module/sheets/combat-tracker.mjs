@@ -79,11 +79,12 @@ export class usrCombatTracker
 
 				t.usrAction = action;
 				// Display labels for the stored stance and status ids
+				const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 				t.usrStanceLabel = action.stance
-					? game.i18n.localize(`USR.Stance${action.stance.capitalize()}`)
+					? game.i18n.localize(`USR.Stance${cap(action.stance)}`)
 					: "";
 				t.usrStatusLabel = action.status
-					? game.i18n.localize(`USR.TrackerStatus${action.status.capitalize()}`)
+					? game.i18n.localize(`USR.TrackerStatus${cap(action.status)}`)
 					: "";
 				t.usrPosition = position;
 				t.usrPositionDots = Array.from({ length: 5 }, (_, i) => i < position);
@@ -98,6 +99,7 @@ export class usrCombatTracker
 	/** @inheritdoc */
 	async _onRender(context, options) {
 		await super._onRender(context, options);
+		if (!this.viewed) return;
 		this.element.querySelectorAll(".combatant").forEach((li) => {
 			const combatantId = li.dataset.combatantId;
 			const combatant = this.viewed.combatants.get(combatantId);
@@ -119,14 +121,16 @@ export class usrCombatTracker
 		const combatant = this.viewed.combatants.get(combatantId);
 		if (!combatant) return;
 
-		// Create a dialog for action selection
-		const action = combatant.getFlag("usr", "action") || {
-			stance: "neutral",
-			type: "melee",
-			targetId: "",
-			movement: "none",
-			description: "",
-		};
+		// Clone the stored flag so adding transient template properties never mutates it
+		const action = foundry.utils.deepClone(
+			combatant.getFlag("usr", "action") || {
+				stance: "neutral",
+				type: "melee",
+				targetId: "",
+				movement: "none",
+				description: "",
+			},
+		);
 
 		// Prepare target options (all other combatants)
 		const targets = this.viewed.combatants
@@ -190,7 +194,7 @@ export class usrCombatTracker
 							ui.notifications.warn(
 								game.i18n.localize("USR.NotifySelectStance"),
 							);
-							return;
+							return false;
 						}
 
 						if (formData.targetType === "custom") {
@@ -208,7 +212,8 @@ export class usrCombatTracker
 						}
 
 						if (formData.boostType === "initiative") {
-							formData.boostAmount = Number.parseInt(formData.boostAmount) || 0;
+							formData.boostAmount =
+								Number.parseInt(formData.boostAmount, 10) || 0;
 						} else {
 							delete formData.boostAmount;
 						}
@@ -224,7 +229,7 @@ export class usrCombatTracker
 			],
 		});
 
-		dialog.render(true).then(() => {
+		dialog.render({ force: true }).then(() => {
 			const html = dialog.element;
 			const stanceRadios = html.querySelectorAll('input[name="stance"]');
 			const movementRadios = html.querySelectorAll('input[name="movement"]');
@@ -239,8 +244,6 @@ export class usrCombatTracker
 			const boostAmountContainer = html.querySelector(
 				".boost-amount-container",
 			);
-			const posBoostOption = html.querySelector(".position-boost-option");
-			const initBoostOption = html.querySelector(".initiative-boost-option");
 
 			const updateForm = () => {
 				const stance = html.querySelector(

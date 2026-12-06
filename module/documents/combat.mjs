@@ -4,22 +4,34 @@
  */
 export class usrCombat extends Combat {
 	/** @inheritdoc */
-	async _onCreate(data, options, userId) {
-		await super._onCreate(data, options, userId);
-		if (game.user.id === userId) {
-			await this.update({
-				"flags.usr.phase": 1,
-				turn: null,
-			});
-		}
+	async _preCreate(data, options, user) {
+		const allowed = await super._preCreate(data, options, user);
+		if (allowed === false) return false;
+		this.updateSource({
+			"flags.usr.phase": 1,
+			turn: null,
+		});
 	}
 
 	/** @inheritdoc */
 	async _preUpdate(changed, options, user) {
-		await super._preUpdate(changed, options, user);
+		const allowed = await super._preUpdate(changed, options, user);
+		if (allowed === false) return false;
 
-		// If the round is changing, reset combatant flags for the new round
+		// If the round is advancing, reset phase to Phase 1 and clear turn.
+		// Combatant resets are performed in _onUpdate so they don't run if the update is cancelled.
 		if ("round" in changed && changed.round > this.round) {
+			options.usrRoundAdvanced = true;
+			foundry.utils.setProperty(changed, "flags.usr.phase", 1);
+			changed.turn = null;
+		}
+	}
+
+	/** @inheritdoc */
+	_onUpdate(changed, options, userId) {
+		super._onUpdate(changed, options, userId);
+
+		if (options.usrRoundAdvanced && game.user.id === userId) {
 			const updates = this.combatants.map((c) => {
 				const currentAction = c.getFlag("usr", "action") || {};
 				return {
@@ -39,11 +51,9 @@ export class usrCombat extends Combat {
 					initiative: null,
 				};
 			});
-			await this.updateEmbeddedDocuments("Combatant", updates);
-
-			// Reset phase to Phase 1: Define and reset turn to -1
-			changed["flags.usr.phase"] = 1;
-			changed["turn"] = null;
+			if (updates.length > 0) {
+				this.updateEmbeddedDocuments("Combatant", updates);
+			}
 		}
 	}
 

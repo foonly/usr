@@ -1,3 +1,5 @@
+import { usr } from "../helpers/config.mjs";
+
 const fields = foundry.data.fields;
 
 /**
@@ -6,16 +8,7 @@ const fields = foundry.data.fields;
 class BaseActorData extends foundry.abstract.TypeDataModel {
 	/** @override */
 	static migrateData(source, options) {
-		const skillTraitKeys = [
-			"medicine",
-			"engineering",
-			"charisma",
-			"survival",
-			"subterfuge",
-			"animals",
-			"craftsmanship",
-			"naval",
-		];
+		const skillTraitKeys = usr.traits.skills;
 
 		// Helper to migrate specializations to slugs
 		const migrateSpecs = (traitKey, trait) => {
@@ -38,8 +31,8 @@ class BaseActorData extends foundry.abstract.TypeDataModel {
 
 				// 2. Try to find a slug that matches the localized label
 				for (const [slug, labelKey] of Object.entries(specConfig)) {
-					const label = game.i18n.localize(labelKey).trim().toLowerCase();
-					if (title === label) {
+					const label = game.i18n?.localize(labelKey).trim().toLowerCase();
+					if (label && title === label) {
 						console.log(
 							`USR | Migrating spec name to slug: ${s.title} -> ${slug}`,
 						);
@@ -110,17 +103,7 @@ class BaseActorData extends foundry.abstract.TypeDataModel {
 
 		// Update core trait labels and migrate specs
 		if (source.traits) {
-			const coreKeys = [
-				"fortitude",
-				"intelligence",
-				"initiative",
-				"willpower",
-				"awareness",
-				"mobility",
-				"melee",
-				"ranged",
-			];
-			for (const key of coreKeys) {
+			for (const key of usr.traits.core) {
 				if (source.traits[key]) {
 					if (
 						typeof source.traits[key].label === "string" &&
@@ -153,7 +136,7 @@ class BaseActorData extends foundry.abstract.TypeDataModel {
 			}),
 			bleeding: new fields.StringField({
 				initial: "none",
-				choices: ["none", "low", "medium", "high"],
+				choices: Object.keys(usr.bleedingLevels),
 			}),
 			traits: new fields.SchemaField({
 				fortitude: this.traitField("USR.TraitFortitude", false),
@@ -165,7 +148,7 @@ class BaseActorData extends foundry.abstract.TypeDataModel {
 				melee: this.traitField("USR.TraitMelee", true),
 				ranged: this.traitField("USR.TraitRanged", true),
 			}),
-			skillTraits: new fields.ObjectField({ initial: {} }),
+			skillTraits: new fields.TypedObjectField(this.traitField("", true)),
 			info: new fields.SchemaField({
 				fullName: new fields.StringField({ initial: "" }),
 				age: new fields.StringField({ initial: "" }),
@@ -218,6 +201,19 @@ class BaseActorData extends foundry.abstract.TypeDataModel {
  * Data model for Characters.
  */
 export class CharacterData extends BaseActorData {
+	/** @override */
+	static migrateData(source, options) {
+		if (Array.isArray(source.assets)) {
+			for (const asset of source.assets) {
+				if (typeof asset?.amount === "string") {
+					const parsed = Number.parseInt(asset.amount, 10);
+					asset.amount = Number.isFinite(parsed) ? parsed : 0;
+				}
+			}
+		}
+		return super.migrateData(source, options);
+	}
+
 	static defineSchema() {
 		return {
 			...super.defineSchema(),
@@ -225,21 +221,36 @@ export class CharacterData extends BaseActorData {
 			languages: new fields.ArrayField(
 				new fields.SchemaField({
 					name: new fields.StringField({ initial: "" }),
-					speak: new fields.NumberField({ initial: 0, integer: true }),
-					write: new fields.NumberField({ initial: 0, integer: true }),
+					speak: new fields.NumberField({
+						initial: 0,
+						integer: true,
+						min: 0,
+						max: 3,
+					}),
+					write: new fields.NumberField({
+						initial: 0,
+						integer: true,
+						min: 0,
+						max: 3,
+					}),
 				}),
 			),
 			knowledge: new fields.ArrayField(
 				new fields.SchemaField({
 					name: new fields.StringField({ initial: "" }),
-					level: new fields.NumberField({ initial: 0, integer: true }),
+					level: new fields.NumberField({
+						initial: 0,
+						integer: true,
+						min: 0,
+						max: 3,
+					}),
 					approved: new fields.BooleanField({ initial: true }),
 				}),
 			),
 			assets: new fields.ArrayField(
 				new fields.SchemaField({
 					name: new fields.StringField({ initial: "" }),
-					amount: new fields.StringField({ initial: "" }),
+					amount: new fields.NumberField({ initial: 0, integer: true }),
 				}),
 			),
 			chips: new fields.SchemaField({

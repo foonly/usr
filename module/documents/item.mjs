@@ -1,6 +1,6 @@
 // Import helper/utility classes and constants.
 import { usrRoll } from "../helpers/roll.mjs";
-import { getStance } from "../helpers/combat.mjs";
+import { getDefenseDifficulty, getStance } from "../helpers/combat.mjs";
 import { messageModeOptions } from "../helpers/chat.mjs";
 
 /**
@@ -23,13 +23,10 @@ export class usrItem extends Item {
 		return rollData;
 	}
 
-	/**
-	 * Handle attack and defend
-	 * @param {Event} event   The originating click event
-	 * @private
-	 */
+	/** @override */
 	async _preCreate(data, options, user) {
-		await super._preCreate(data, options, user);
+		const allowed = await super._preCreate(data, options, user);
+		if (allowed === false) return false;
 
 		// Assign default icons based on item type
 		const imgMap = {
@@ -46,8 +43,7 @@ export class usrItem extends Item {
 
 	/**
 	 * Handle clickable rolls.
-	 * @param {Event} event   The originating click event
-	 * @private
+	 * @param {object} [options={}]   Roll options (e.g. `{ rollType: "attack" | "defend" }`)
 	 */
 	async roll(options = {}) {
 		const item = this;
@@ -56,8 +52,9 @@ export class usrItem extends Item {
 
 		// Handle attack and defend
 		if (options.rollType === "attack" || options.rollType === "defend") {
-			if (options.rollType === "attack") return this.roll();
-			return this.rollDefend();
+			const { rollType, ...rest } = options;
+			if (rollType === "attack") return this.roll(rest);
+			return this.rollDefend(rest);
 		}
 
 		// Handle weapons
@@ -110,11 +107,15 @@ export class usrItem extends Item {
 		else {
 			// Retrieve roll data.
 			const rollData = this.getRollData();
+			if (!Roll.validate(rollData.item.formula)) {
+				ui.notifications.warn(
+					`Invalid roll formula on ${item.name}: ${rollData.item.formula}`,
+				);
+				return null;
+			}
 
 			// Invoke the roll and submit it to chat.
 			const roll = new Roll(rollData.item.formula, rollData);
-			// If you need to store the value first, uncomment the next line.
-			// let result = await roll.roll({async: true});
 			await roll.toMessage(
 				{
 					speaker: speaker,
@@ -138,11 +139,8 @@ export class usrItem extends Item {
 		const spec = item.system.specialization || "";
 		let label = `${foundry.utils.escapeHTML(item.name)} (${game.i18n.localize("USR.Defend")})`;
 
-		let difficulty = 3; // Default (Neutral/Out of combat)
 		const stance = getStance(actor);
-		if (stance === "aggressive") difficulty = 2;
-		else if (stance === "neutral") difficulty = 3;
-		else if (stance === "defensive") difficulty = 4;
+		let difficulty = getDefenseDifficulty(stance);
 
 		if (stance) {
 			const stanceLabel = game.i18n.localize(

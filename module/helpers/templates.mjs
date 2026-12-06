@@ -17,5 +17,6 @@ export const preloadHandlebarsTemplates = async function () {
 		"systems/usr/templates/helpers/roll.hbs",
 		"systems/usr/templates/helpers/damage-roll.hbs",
 		"systems/usr/templates/helpers/burst-damage-roll.hbs",
+		"systems/usr/templates/helpers/trauma-roll.hbs",
 	]);
 };

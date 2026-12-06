@@ -1,5 +1,5 @@
 import { usr } from "./config.mjs";
-import { getCombatant } from "./combat.mjs";
+import { getCombatant, getDefenseWeapons } from "./combat.mjs";
 import { messageModeOptions } from "./chat.mjs";
 
 /**
@@ -29,7 +29,8 @@ function usageIncrement(difficulty) {
 	return 1;
 }
 
-export async function usrRoll(data) {
+export async function usrRoll(input) {
+	const data = { ...input };
 	const coreTraits = data.actor?.system?.traits;
 	const skillTraits = data.actor?.system?.skillTraits;
 	if (!coreTraits) {
@@ -107,7 +108,7 @@ export async function usrRoll(data) {
 			damageModifier: damageMod,
 		};
 		if (data.createMessage !== false) {
-			showRoll(null, result, speaker, data.flavor);
+			await showRoll(null, result, speaker, data.flavor);
 		}
 		return { roll: null, result };
 	}
@@ -179,8 +180,8 @@ export async function usrRoll(data) {
 		data.difficulty = diffSequence[newIndex];
 	}
 
-	const nr = Math.abs(data.difficulty) + (data.diceBonus || 0);
-	const roll = await new Roll(`${nr}d10`).evaluate();
+	const nr = Math.max(0, Math.abs(data.difficulty) + (data.diceBonus || 0));
+	const roll = nr > 0 ? await new Roll(`${nr}d10`).evaluate() : null;
 
 	const chips = data.actor?.system?.chips || {
 		white: 0,
@@ -233,9 +234,9 @@ export async function usrRoll(data) {
 	/* Start tens and ones at -1, because we start counting from the second one. */
 	let ones = -1;
 	let tens = -1;
-	let failed = false;
+	let failed = nr === 0;
 
-	for (const die of roll.dice[0].results) {
+	for (const die of roll?.dice[0]?.results ?? []) {
 		result.dice.push({
 			value: die.result,
 			success: die.result <= result.skill,
@@ -285,9 +286,7 @@ export async function usrRoll(data) {
 
 	if (Number.isFinite(data.maxSuccesses)) {
 		result.successes = Math.min(result.successes, data.maxSuccesses);
-		if (result.successes < data.maxSuccesses) {
-			result.criticalSuccess = false;
-		}
+		result.criticalSuccess = false;
 	}
 
 	let difficultyText = `${result.difficulty}`;
@@ -362,7 +361,7 @@ export async function usrRoll(data) {
 		if (result.damageModifier < 0 && result.damageModifier >= -9) {
 			flavor += ` ${game.i18n.format("USR.RollDamagePenalty", { modifier: result.damageModifier })}`;
 		}
-		showRoll(roll, result, speaker, flavor);
+		await showRoll(roll, result, speaker, flavor);
 	}
 
 	// Handle combat interaction or damage roll
@@ -424,14 +423,17 @@ export async function usrRoll(data) {
 								messageData,
 							);
 
-						await ChatMessage.create({
-							content,
-							speaker: ChatMessage.getSpeaker({ actor: data.actor }),
-							flavor: game.i18n.format("USR.BurstFlavorMissed", {
-								name: foundry.utils.escapeHTML(item.name),
-								mode: fireModeLabel,
-							}),
-						});
+						await ChatMessage.create(
+							{
+								content,
+								speaker: ChatMessage.getSpeaker({ actor: data.actor }),
+								flavor: game.i18n.format("USR.BurstFlavorMissed", {
+									name: foundry.utils.escapeHTML(item.name),
+									mode: fireModeLabel,
+								}),
+							},
+							messageModeOptions(),
+						);
 					} else {
 						// Hit! (successes >= 1)
 						const numHits = Math.min(result.successes, roundsFired);
@@ -518,14 +520,17 @@ export async function usrRoll(data) {
 								messageData,
 							);
 
-						await ChatMessage.create({
-							content,
-							speaker: ChatMessage.getSpeaker({ actor: data.actor }),
-							flavor: game.i18n.format("USR.BurstFlavorDamage", {
-								name: foundry.utils.escapeHTML(item.name),
-								mode: fireModeLabel,
-							}),
-						});
+						await ChatMessage.create(
+							{
+								content,
+								speaker: ChatMessage.getSpeaker({ actor: data.actor }),
+								flavor: game.i18n.format("USR.BurstFlavorDamage", {
+									name: foundry.utils.escapeHTML(item.name),
+									mode: fireModeLabel,
+								}),
+							},
+							messageModeOptions(),
+						);
 					}
 				} else {
 					// Single shot / normal attack (roundsFired === 1)
@@ -725,7 +730,7 @@ export async function rollDamage(
 		}),
 	};
 
-	return ChatMessage.create(messageData);
+	return ChatMessage.create(messageData, messageModeOptions());
 }
 
 export async function createCombatInteraction(
@@ -735,22 +740,7 @@ export async function createCombatInteraction(
 	attackResult,
 	flavor,
 ) {
-	const defenseWeapons = target.items
-		.filter((i) => i.type === "melee" && i.system.equipped)
-		.map((i) => ({
-			id: i.id,
-			name: i.name,
-			img: i.img,
-			defenseBonus: i.system.defenseBonus,
-		}));
-
-	// Add Unarmed to defense options
-	defenseWeapons.push({
-		id: "unarmed",
-		name: game.i18n.localize("USR.Unarmed"),
-		img: "icons/skills/melee/unarmed-punch-fist.webp",
-		defenseBonus: -1,
-	});
+	const defenseWeapons = getDefenseWeapons(target);
 
 	const combatant = getCombatant(target);
 	const inCombat = !!game.combat?.active && !!combatant;
@@ -803,34 +793,32 @@ export async function createCombatInteraction(
 		},
 	};
 
-	return ChatMessage.create(messageData);
+	return ChatMessage.create(messageData, messageModeOptions());
 }
 
-export function showRoll(roll, result, speaker, flavor = "") {
-	foundry.applications.handlebars
-		.renderTemplate("systems/usr/templates/helpers/roll.hbs", result)
-		.then((content) => {
-			// Prepare chat data
-			const messageData = {
-				content,
-				speaker,
-				flavor,
-			};
+export async function showRoll(roll, result, speaker, flavor = "") {
+	const content = await foundry.applications.handlebars.renderTemplate(
+		"systems/usr/templates/helpers/roll.hbs",
+		result,
+	);
+	const messageData = {
+		content,
+		speaker,
+		flavor,
+	};
 
-			if (result.isTraitRoll && result.rollMetadata) {
-				messageData.flags = {
-					usr: {
-						rollData: result.rollMetadata,
-					},
-				};
-			}
+	if (result.isTraitRoll && result.rollMetadata) {
+		messageData.flags = {
+			usr: {
+				rollData: result.rollMetadata,
+			},
+		};
+	}
 
-			if (roll) {
-				roll.toMessage(messageData, messageModeOptions());
-			} else {
-				ChatMessage.create(messageData, messageModeOptions());
-			}
-		});
+	if (roll) {
+		return roll.toMessage(messageData, messageModeOptions());
+	}
+	return ChatMessage.create(messageData, messageModeOptions());
 }
 
 /**
@@ -933,9 +921,15 @@ export async function rollXp({ actor, trait: traitKey, spec: specTitle }) {
 		}
 	}
 
-	const name = foundry.utils.escapeHTML(
-		specTitle ? target.title : game.i18n.localize(trait.label),
-	);
+	const specLabelKey = specTitle
+		? usr.specializations[traitKey]?.[target.title]
+		: null;
+	const rawName = specTitle
+		? specLabelKey
+			? game.i18n.localize(specLabelKey)
+			: target.title
+		: game.i18n.localize(trait.label);
+	const name = foundry.utils.escapeHTML(rawName);
 	await roll.toMessage(
 		{
 			speaker: ChatMessage.getSpeaker({ actor }),
@@ -954,60 +948,48 @@ export async function rollXp({ actor, trait: traitKey, spec: specTitle }) {
 	return true;
 }
 
-export function rollChip(actor, dice = 1) {
+export async function rollChip(actor, dice = 1) {
+	const parsedDice = Number.parseInt(dice, 10);
+	const diceCount = Number.isFinite(parsedDice) && parsedDice > 0 ? parsedDice : 1;
 	const chips = actor.system.chips;
 	const total =
 		chips.white + chips.green + chips.blue + chips.red + chips.black;
-	new Roll(`${dice}d6cs>${total}`).evaluate().then((roll) => {
-		const result = {
-			type: "d6",
-			dice: [],
-			successes: roll.total,
-			formula: game.i18n.format("USR.RollChipFormula", { dice, total }),
-			total: game.i18n.localize("USR.RollNoChip"),
+	const roll = await new Roll(`${diceCount}d6cs>${total}`).evaluate();
+	const result = {
+		type: "d6",
+		dice: [],
+		successes: roll.total,
+		formula: game.i18n.format("USR.RollChipFormula", { dice: diceCount, total }),
+		total: game.i18n.localize("USR.RollNoChip"),
+	};
+	for (const die of roll.dice[0].results) {
+		result.dice.push({ value: die.result, success: die.result > total });
+	}
+	const speaker = ChatMessage.getSpeaker({ actor });
+	if (roll.total > 0) {
+		const newChips = {
+			white: chips.white,
+			green: chips.green,
+			blue: chips.blue,
+			red: chips.red,
+			black: chips.black,
 		};
-		for (const die of roll.dice[0].results) {
-			result.dice.push({ value: die.result, success: die.result > total });
+		const chip = await new Roll("1d5").evaluate();
+		const chipOrder = [
+			["white", "USR.ChipWhite"],
+			["green", "USR.ChipGreen"],
+			["blue", "USR.ChipBlue"],
+			["red", "USR.ChipRed"],
+			["black", "USR.ChipBlack"],
+		];
+		const entry = chipOrder[chip.total - 1];
+		if (entry) {
+			newChips[entry[0]]++;
+			result.total = game.i18n.localize(entry[1]);
 		}
-		const speaker = ChatMessage.getSpeaker({ actor });
-		if (roll.total > 0) {
-			const newChips = {
-				white: chips.white,
-				green: chips.green,
-				blue: chips.blue,
-				red: chips.red,
-				black: chips.black,
-			};
-			new Roll("1d5").evaluate().then((chip) => {
-				switch (chip.total) {
-					case 1:
-						newChips.white++;
-						result.total = game.i18n.localize("USR.ChipWhite");
-						break;
-					case 2:
-						newChips.green++;
-						result.total = game.i18n.localize("USR.ChipGreen");
-						break;
-					case 3:
-						newChips.blue++;
-						result.total = game.i18n.localize("USR.ChipBlue");
-						break;
-					case 4:
-						newChips.red++;
-						result.total = game.i18n.localize("USR.ChipRed");
-						break;
-					case 5:
-						newChips.black++;
-						result.total = game.i18n.localize("USR.ChipBlack");
-						break;
-				}
-				actor.update({ "system.chips": newChips });
-				showRoll(roll, result, speaker, game.i18n.localize("USR.FateChip"));
-			});
-		} else {
-			showRoll(roll, result, speaker, game.i18n.localize("USR.FateChip"));
-		}
-	});
+		await actor.update({ "system.chips": newChips });
+	}
+	await showRoll(roll, result, speaker, game.i18n.localize("USR.FateChip"));
 }
 
 /**
@@ -1017,7 +999,7 @@ export function rollChip(actor, dice = 1) {
 const rerollingMessages = new Set();
 
 export async function handleReroll(message, actor, rollData, chipType) {
-	if (rollData.rerolled || rerollingMessages.has(message.id)) return;
+	if (rollData.rerolled || rerollingMessages.has(message.id)) return false;
 	const chipKey = chipType === "green" ? "green" : "white";
 	const chipCount = actor.system.chips?.[chipKey] ?? 0;
 	if (chipCount <= 0) {
@@ -1028,42 +1010,46 @@ export async function handleReroll(message, actor, rollData, chipType) {
 				),
 			}),
 		);
-		return;
+		return false;
 	}
 	rerollingMessages.add(message.id);
+	try {
+		// Mark the original message as rerolled first, so the buttons can't be used
+		// again even if a later step fails. Non-owners ask the GM via socket.
+		if (message.isOwner) {
+			await message.update({ "flags.usr.rollData.rerolled": true });
+		} else {
+			game.socket.emit("system.usr", {
+				type: "markRerolled",
+				messageId: message.id,
+			});
+		}
 
-	// Mark the original message as rerolled first, so the buttons can't be used
-	// again even if a later step fails. Non-owners ask the GM via socket.
-	if (message.isOwner) {
-		await message.update({ "flags.usr.rollData.rerolled": true });
-	} else {
-		game.socket.emit("system.usr", {
-			type: "markRerolled",
-			messageId: message.id,
+		await actor.update({ [`system.chips.${chipKey}`]: chipCount - 1 });
+
+		let item = rollData.itemData ?? null;
+		if (rollData.itemUuid) item = await fromUuid(rollData.itemUuid);
+
+		const isGreen = chipKey === "green";
+		await usrRoll({
+			actor,
+			item,
+			trait: rollData.trait,
+			spec: rollData.spec,
+			difficulty: rollData.difficulty,
+			// Green: reroll with an extra die, but only one success counts.
+			diceBonus: (rollData.diceBonus ?? 0) + (isGreen ? 1 : 0),
+			maxSuccesses: isGreen ? 1 : undefined,
+			customModifier: rollData.customModifier ?? 0,
+			roundsFired: rollData.roundsFired,
+			skipDamage: rollData.skipDamage === true,
+			awardUsage: false,
+			flavor: `${rollData.flavor} ${game.i18n.format("USR.RerollFlavor", {
+				chip: game.i18n.localize(isGreen ? "USR.ChipGreen" : "USR.ChipWhite"),
+			})}`,
 		});
+		return true;
+	} finally {
+		rerollingMessages.delete(message.id);
 	}
-
-	await actor.update({ [`system.chips.${chipKey}`]: chipCount - 1 });
-
-	let item = rollData.itemData ?? null;
-	if (rollData.itemUuid) item = await fromUuid(rollData.itemUuid);
-
-	const isGreen = chipKey === "green";
-	await usrRoll({
-		actor,
-		item,
-		trait: rollData.trait,
-		spec: rollData.spec,
-		difficulty: rollData.difficulty,
-		// Green: reroll with an extra die, but only one success counts.
-		diceBonus: (rollData.diceBonus ?? 0) + (isGreen ? 1 : 0),
-		maxSuccesses: isGreen ? 1 : undefined,
-		customModifier: rollData.customModifier ?? 0,
-		roundsFired: rollData.roundsFired,
-		skipDamage: rollData.skipDamage === true,
-		awardUsage: false,
-		flavor: `${rollData.flavor} ${game.i18n.format("USR.RerollFlavor", {
-			chip: game.i18n.localize(isGreen ? "USR.ChipGreen" : "USR.ChipWhite"),
-		})}`,
-	});
 }

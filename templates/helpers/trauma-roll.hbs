@@ -1,0 +1,20 @@
+<div class="trauma-roll">
+	<h3>{{localize "USR.TraumaCheckTitle" title=title}}</h3>
+	<p>
+		<strong>{{localize "USR.TraumaRoll"}}:</strong> {{formula}} = {{total}}
+	</p>
+	<p>{{localizedLabel}}</p>
+	{{#if locationLabel}}
+	<p><strong>{{localize "USR.HitLocation"}}:</strong> {{locationLabel}}</p>
+	{{/if}}
+	{{#if subTableText}}
+	<div class="trauma-subeffect">
+		<p>
+			<strong>{{localize "USR.TraumaLocationInjury"}}:</strong> {{subTableText}}
+		</p>
+	</div>
+	{{/if}}
+	<p>
+		<strong>{{localize "USR.TraumaSystemicBleeding"}}:</strong> {{bleedingLabel}}
+	</p>
+</div>

@@ -59,9 +59,9 @@ export class ItemData extends BaseItemData {
  */
 export class MeleeData extends BaseItemData {
 	/** @override */
-	static migrateData(source) {
+	static migrateData(source, options) {
 		this.migrateSpecialization(source, "melee");
-		return super.migrateData(source);
+		return super.migrateData(source, options);
 	}
 
 	static defineSchema() {
@@ -90,9 +90,9 @@ export class MeleeData extends BaseItemData {
  */
 export class RangedData extends BaseItemData {
 	/** @override */
-	static migrateData(source) {
+	static migrateData(source, options) {
 		this.migrateSpecialization(source, "ranged");
-		return super.migrateData(source);
+		return super.migrateData(source, options);
 	}
 
 	static defineSchema() {
@@ -134,13 +134,11 @@ export class RangedData extends BaseItemData {
  * Data model for Armor.
  */
 export class ArmorData extends BaseItemData {
-	/** @override */
 	get minDeflection() {
 		const bonus = this.deflectBonus ?? 0;
 		return bonus + (this.deflectDie === "none" ? 0 : 2);
 	}
 
-	/** @override */
 	get maxDeflection() {
 		const dieValue = usr.deflectDieMaxValues[this.deflectDie] ?? 0;
 		const bonus = this.deflectBonus ?? 0;

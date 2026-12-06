@@ -9,7 +9,7 @@ import {
 	useChip,
 } from "../helpers/dialog.mjs";
 import { usr } from "../helpers/config.mjs";
-import { getStance } from "../helpers/combat.mjs";
+import { getDefenseDifficulty, getStance } from "../helpers/combat.mjs";
 import { messageModeOptions } from "../helpers/chat.mjs";
 
 const { HandlebarsApplicationMixin } = foundry.applications.api;
@@ -122,7 +122,7 @@ export class usrActorSheet extends HandlebarsApplicationMixin(ActorSheet) {
 						spec.localizedTitle = specConfig[spec.title]
 							? game.i18n.localize(specConfig[spec.title])
 							: spec.title;
-						spec.isLegacy = specConfig && !specConfig[spec.title];
+						spec.isLegacy = !specConfig[spec.title];
 						spec.starLevel = getStarLevel(spec.roll);
 						existingSpecs.set(spec.title, spec);
 						processedSpecs.push(spec);
@@ -175,11 +175,7 @@ export class usrActorSheet extends HandlebarsApplicationMixin(ActorSheet) {
 			context.allTraits.push(processTrait(key, traitData));
 		}
 
-		const items = this.actor.items.map((item) => {
-			const data = item.toObject(false);
-			data.data = data.system;
-			return data;
-		});
+		const items = this.actor.items.map((item) => item.toObject(false));
 		const biography = actorData.system.biography ?? "";
 		const enrichedBiography =
 			await foundry.applications.ux.TextEditor.implementation.enrichHTML(
@@ -405,32 +401,32 @@ export class usrActorSheet extends HandlebarsApplicationMixin(ActorSheet) {
 
 		on(".rollable", this._onRoll.bind(this));
 
+		const parseDatasetIndex = (element) => {
+			if (element.dataset.index === undefined || element.dataset.index === "") {
+				return -1;
+			}
+			const parsed = Number.parseInt(element.dataset.index, 10);
+			return Number.isFinite(parsed) ? parsed : -1;
+		};
+
 		on(".edit-asset", (event) => {
 			event.preventDefault();
-			const element = event.currentTarget;
-			editAsset(this.actor, element.dataset.index ?? -1);
+			editAsset(this.actor, parseDatasetIndex(event.currentTarget));
 		});
 
 		on(".edit-language", (event) => {
 			event.preventDefault();
-			const element = event.currentTarget;
-			editLanguage(this.actor, element.dataset.index ?? -1);
+			editLanguage(this.actor, parseDatasetIndex(event.currentTarget));
 		});
 
 		on(".edit-knowledge", (event) => {
 			event.preventDefault();
-			const element = event.currentTarget;
-			editKnowledge(this.actor, element.dataset.index ?? -1);
+			editKnowledge(this.actor, parseDatasetIndex(event.currentTarget));
 		});
 
 		on(".edit-contact", (event) => {
 			event.preventDefault();
-			const element = event.currentTarget;
-			const index =
-				element.dataset.index !== undefined
-					? Number.parseInt(element.dataset.index, 10)
-					: -1;
-			editContact(this.actor, index);
+			editContact(this.actor, parseDatasetIndex(event.currentTarget));
 		});
 
 		on(".add-heal", () => addHealingPoints(this.actor));
@@ -543,14 +539,17 @@ export class usrActorSheet extends HandlebarsApplicationMixin(ActorSheet) {
 					"system.ammo": ammo - actual,
 				});
 
-				ChatMessage.create({
-					speaker: ChatMessage.getSpeaker({ actor: this.actor }),
-					content: game.i18n.format("USR.SheetReloadContent", {
-						name: foundry.utils.escapeHTML(item.name),
-						count: actual,
-					}),
-					flavor: game.i18n.localize("USR.SheetReloadFlavor"),
-				});
+				await ChatMessage.create(
+					{
+						speaker: ChatMessage.getSpeaker({ actor: this.actor }),
+						content: game.i18n.format("USR.SheetReloadContent", {
+							name: foundry.utils.escapeHTML(item.name),
+							count: actual,
+						}),
+						flavor: game.i18n.localize("USR.SheetReloadFlavor"),
+					},
+					messageModeOptions(),
+				);
 			}
 		});
 
@@ -657,11 +656,8 @@ export class usrActorSheet extends HandlebarsApplicationMixin(ActorSheet) {
 						item: unarmedData,
 					});
 				} else if (dataset.rollType === "defend") {
-					let difficulty = 3; // Default (Neutral/Out of combat)
+					const difficulty = getDefenseDifficulty(stance);
 					let flavor = `${unarmedData.name} (${game.i18n.localize("USR.Defend")})`;
-					if (stance === "aggressive") difficulty = 2;
-					else if (stance === "neutral") difficulty = 3;
-					else if (stance === "defensive") difficulty = 4;
 
 					if (stance) {
 						const stanceLabel = game.i18n.localize(
@@ -699,8 +695,8 @@ export class usrActorSheet extends HandlebarsApplicationMixin(ActorSheet) {
 				flavor: foundry.utils.escapeHTML(dataset.label ?? ""),
 			});
 			return true;
-		} else if (dataset.roll) {
-			const label = dataset.label ? `[ability] ${dataset.label}` : "";
+		} else if (dataset.roll && Roll.validate(dataset.roll)) {
+			const label = dataset.label ? foundry.utils.escapeHTML(dataset.label) : "";
 			const roll = new Roll(dataset.roll, this.actor.getRollData());
 			await roll.toMessage(
 				{

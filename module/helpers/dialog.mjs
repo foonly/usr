@@ -2,8 +2,13 @@ import { usr } from "./config.mjs";
 
 const { DialogV2 } = foundry.applications.api;
 
-function getDialogValue(dialog, selector) {
+export function getDialogValue(dialog, selector) {
 	return dialog.element.querySelector(selector)?.value ?? "";
+}
+
+function parseIntOr(value, fallback = 0) {
+	const parsed = Number.parseInt(value, 10);
+	return Number.isFinite(parsed) ? parsed : fallback;
 }
 
 export async function useChip(data) {
@@ -12,7 +17,7 @@ export async function useChip(data) {
 	if (type === "red") {
 		if (!(actor.system.chips.red > 0)) return null;
 
-		const bleedingLevels = ["none", "low", "medium", "high"];
+		const bleedingLevels = Object.keys(usr.bleedingLevels);
 		const currentBleeding = actor.system.bleeding || "none";
 		const canAdrenaline = currentBleeding !== "none";
 
@@ -89,7 +94,7 @@ export async function useChip(data) {
 
 	if (newChips[data.type] > 0) {
 		newChips[data.type]--;
-		data.actor.update({ "system.chips": newChips });
+		await data.actor.update({ "system.chips": newChips });
 		return data.type;
 	}
 }
@@ -98,10 +103,10 @@ export async function editAsset(actor, index = -1) {
 	const assets = foundry.utils.deepClone(actor.system.assets ?? []);
 	let name = "";
 	let amount = 0;
-	if (index > -1) {
+	if (index >= 0 && index < assets.length) {
 		const asset = assets[index];
 		name = asset.name;
-		amount = Number.parseInt(asset.amount, 10);
+		amount = parseIntOr(asset.amount, 0);
 	}
 
 	const content = await foundry.applications.handlebars.renderTemplate(
@@ -110,7 +115,7 @@ export async function editAsset(actor, index = -1) {
 	);
 
 	return new DialogV2({
-		classes: ["usr", "dialog", "language"],
+		classes: ["usr", "dialog", "asset"],
 		window: {
 			title: game.i18n.localize("USR.Asset"),
 		},
@@ -118,18 +123,15 @@ export async function editAsset(actor, index = -1) {
 		buttons: [
 			{
 				action: "save",
-				icon: "fa-solid fa-earth-europe",
+				icon: "fa-solid fa-coins",
 				label: game.i18n.localize("USR.Save"),
 				default: true,
-				callback: (_event, _button, dialog) => {
+				callback: async (_event, _button, dialog) => {
 					const name = getDialogValue(dialog, "#asset");
-					const amount = Number.parseInt(
-						getDialogValue(dialog, "#amount") || "0",
-						10,
-					);
+					const amount = parseIntOr(getDialogValue(dialog, "#amount"), 0);
 
 					if (name.length) {
-						if (index === -1) {
+						if (index < 0 || index >= assets.length) {
 							assets.push({
 								name,
 								amount,
@@ -139,7 +141,7 @@ export async function editAsset(actor, index = -1) {
 							asset.name = name;
 							asset.amount = amount;
 						}
-						actor.update({ "system.assets": assets });
+						await actor.update({ "system.assets": assets });
 					}
 				},
 			},
@@ -152,11 +154,11 @@ export async function editLanguage(actor, index = -1) {
 	let name = "";
 	let speak = 0;
 	let write = 0;
-	if (index > -1) {
+	if (index >= 0 && index < languages.length) {
 		const language = languages[index];
 		name = language.name;
-		speak = Number.parseInt(language.speak, 10);
-		write = Number.parseInt(language.write, 10);
+		speak = parseIntOr(language.speak, 0);
+		write = parseIntOr(language.write, 0);
 	}
 
 	const content = await foundry.applications.handlebars.renderTemplate(
@@ -184,19 +186,13 @@ export async function editLanguage(actor, index = -1) {
 				icon: "fa-solid fa-earth-europe",
 				label: game.i18n.localize("USR.Save"),
 				default: true,
-				callback: (_event, _button, dialog) => {
+				callback: async (_event, _button, dialog) => {
 					const name = getDialogValue(dialog, "#language");
-					const speak = Number.parseInt(
-						getDialogValue(dialog, "#speak") || "0",
-						10,
-					);
-					const write = Number.parseInt(
-						getDialogValue(dialog, "#write") || "0",
-						10,
-					);
+					const speak = parseIntOr(getDialogValue(dialog, "#speak"), 0);
+					const write = parseIntOr(getDialogValue(dialog, "#write"), 0);
 
 					if (name.length) {
-						if (index === -1) {
+						if (index < 0 || index >= languages.length) {
 							languages.push({
 								name,
 								speak,
@@ -209,7 +205,7 @@ export async function editLanguage(actor, index = -1) {
 							language.write = write;
 						}
 						languages.sort(languageSort);
-						actor.update({ "system.languages": languages });
+						await actor.update({ "system.languages": languages });
 					}
 				},
 			},
@@ -239,10 +235,10 @@ export async function editKnowledge(actor, index = -1) {
 	let level = 0;
 	let approved = true;
 
-	if (index > -1) {
+	if (index >= 0 && index < knowledge.length) {
 		const know = knowledge[index];
 		name = know.name;
-		level = Number.parseInt(know.level, 10);
+		level = parseIntOr(know.level, 0);
 		approved = know.approved !== false;
 	}
 
@@ -288,30 +284,30 @@ export async function editKnowledge(actor, index = -1) {
 				icon: "fa-solid fa-book",
 				label: game.i18n.localize("USR.Save"),
 				default: true,
-				callback: (_event, _button, dialog) => {
+				callback: async (_event, _button, dialog) => {
 					let name = getDialogValue(dialog, "#knowledge");
 					const selectValue = getDialogValue(dialog, "#knowledge-select");
 					if (selectValue) {
 						name = categories[selectValue];
 					}
-					const level = Number.parseInt(getDialogValue(dialog, "#level"), 10);
+					const level = parseIntOr(getDialogValue(dialog, "#level"), 0);
 					// Only GMs can approve. A player's new or changed entry needs approval.
 					const approvedElement = dialog.element.querySelector("#approved");
+					const isExisting = index >= 0 && index < knowledge.length;
 					let isApproved;
 					if (game.user.isGM) {
 						isApproved = approvedElement ? approvedElement.checked : true;
-					} else if (index === -1) {
+					} else if (!isExisting) {
 						isApproved = false;
 					} else {
 						const existing = knowledge[index];
 						const changed =
-							existing.name !== name ||
-							Number.parseInt(existing.level, 10) !== level;
+							existing.name !== name || parseIntOr(existing.level, 0) !== level;
 						isApproved = changed ? false : existing.approved !== false;
 					}
 
 					if (name.length) {
-						if (index === -1) {
+						if (!isExisting) {
 							knowledge.push({
 								name,
 								level,
@@ -323,7 +319,7 @@ export async function editKnowledge(actor, index = -1) {
 							knowledge[index].approved = isApproved;
 						}
 						knowledge.sort(knowledgeSort);
-						actor.update({ "system.knowledge": knowledge });
+						await actor.update({ "system.knowledge": knowledge });
 					}
 				},
 			},
@@ -339,7 +335,8 @@ export async function editContact(actor, index = -1) {
 	let shortDescription = "";
 	let details = "";
 
-	if (index > -1) {
+	const isExisting = index >= 0 && index < contacts.length;
+	if (isExisting) {
 		const contact = contacts[index];
 		name = contact.name;
 		type = contact.type;
@@ -371,13 +368,10 @@ export async function editContact(actor, index = -1) {
 			icon: "fa-solid fa-address-book",
 			label: game.i18n.localize("USR.Save"),
 			default: true,
-			callback: (_event, _button, dialog) => {
+			callback: async (_event, _button, dialog) => {
 				const name = getDialogValue(dialog, "#contact-name");
 				const type = getDialogValue(dialog, "#contact-type");
-				let level = Number.parseInt(
-					getDialogValue(dialog, "#contact-level"),
-					10,
-				);
+				let level = parseIntOr(getDialogValue(dialog, "#contact-level"), 0);
 				const shortDescription = getDialogValue(dialog, "#contact-short");
 				const details = getDialogValue(dialog, "#contact-details");
 
@@ -387,7 +381,7 @@ export async function editContact(actor, index = -1) {
 				}
 
 				if (name.length) {
-					if (index === -1) {
+					if (!isExisting) {
 						contacts.push({
 							name,
 							type,
@@ -404,21 +398,21 @@ export async function editContact(actor, index = -1) {
 							details,
 						};
 					}
-					actor.update({ "system.contacts": contacts });
+					await actor.update({ "system.contacts": contacts });
 				}
 			},
 		},
 	];
 
 	// Only existing contacts can be deleted.
-	if (index > -1) {
+	if (isExisting) {
 		buttons.push({
 			action: "delete",
 			icon: "fa-solid fa-trash",
 			label: game.i18n.localize("USR.Delete"),
-			callback: () => {
+			callback: async () => {
 				contacts.splice(index, 1);
-				actor.update({ "system.contacts": contacts });
+				await actor.update({ "system.contacts": contacts });
 			},
 		});
 	}

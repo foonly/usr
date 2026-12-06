@@ -18,7 +18,12 @@ import {
 	migrateWorld,
 	needsMigration,
 } from "./helpers/migration.mjs";
-import { getCombatant } from "./helpers/combat.mjs";
+import {
+	getCombatant,
+	getDefenseDifficulty,
+	getDefenseWeapons,
+} from "./helpers/combat.mjs";
+import { messageModeOptions } from "./helpers/chat.mjs";
 
 /* -------------------------------------------- */
 /*  Init Hook                                   */
@@ -122,17 +127,17 @@ Hooks.once("init", async function () {
 Hooks.once("ready", async function () {
 	// Register socket listener for message updates (required for non-owners to update attack messages)
 	game.socket.on("system.usr", async (request) => {
-		const updateData = SOCKET_MESSAGE_UPDATES[request?.type]?.();
-		if (!updateData) return;
+		const spec = SOCKET_MESSAGE_UPDATES[request?.type];
+		if (!spec) return;
 		const message = game.messages.get(request.messageId);
-		if (!message) return;
+		if (!message || !message.getFlag("usr", spec.requiredFlag)) return;
 
 		// Exactly one client handles the update: the active GM, or the
 		// message author if no GM is connected.
 		const activeGM = game.users.activeGM;
 		const handler = activeGM ?? (message.author?.active ? message.author : null);
 		if (handler?.id === game.user.id) {
-			await message.update(updateData);
+			await message.update(spec.update());
 		}
 	});
 
@@ -179,26 +184,28 @@ Hooks.on("renderChatMessageHTML", (message, html, data) => {
 			if (rollData.rerolled || !actor || (!actor.isOwner && !game.user.isGM)) {
 				rerollButtons.remove();
 			} else {
-				const whiteBtn = rerollButtons.querySelector(".white-reroll");
-				if (whiteBtn) {
-					whiteBtn.addEventListener("click", async (event) => {
+				const setButtonsDisabled = (disabled) => {
+					rerollButtons
+						.querySelectorAll("button")
+						.forEach((btn) => (btn.disabled = disabled));
+				};
+				const bindReroll = (selector, chipType) => {
+					const btn = rerollButtons.querySelector(selector);
+					if (!btn) return;
+					btn.addEventListener("click", async (event) => {
 						event.preventDefault();
-						rerollButtons
-							.querySelectorAll("button")
-							.forEach((btn) => (btn.disabled = true));
-						await handleReroll(message, actor, rollData, "white");
+						setButtonsDisabled(true);
+						const didReroll = await handleReroll(
+							message,
+							actor,
+							rollData,
+							chipType,
+						);
+						if (!didReroll) setButtonsDisabled(false);
 					});
-				}
-				const greenBtn = rerollButtons.querySelector(".green-reroll");
-				if (greenBtn) {
-					greenBtn.addEventListener("click", async (event) => {
-						event.preventDefault();
-						rerollButtons
-							.querySelectorAll("button")
-							.forEach((btn) => (btn.disabled = true));
-						await handleReroll(message, actor, rollData, "green");
-					});
-				}
+				};
+				bindReroll(".white-reroll", "white");
+				bindReroll(".green-reroll", "green");
 			}
 		}
 	}
@@ -227,21 +234,7 @@ Hooks.on("renderChatMessageHTML", (message, html, data) => {
 			event.preventDefault();
 			if (isInteractionResolved(message)) return;
 
-			const defenseWeapons = target.items
-				.filter((i) => i.type === "melee" && i.system.equipped)
-				.map((i) => ({
-					id: i.id,
-					name: i.name,
-					img: i.img,
-					defenseBonus: i.system.defenseBonus,
-				}));
-
-			defenseWeapons.push({
-				id: "unarmed",
-				name: game.i18n.localize("USR.Unarmed"),
-				img: "icons/skills/melee/unarmed-punch-fist.webp",
-				defenseBonus: -1,
-			});
+			const defenseWeapons = getDefenseWeapons(target);
 
 			const combatant = getCombatant(target);
 			const inCombat = !!game.combat?.active && !!combatant;
@@ -303,20 +296,16 @@ Hooks.on("renderChatMessageHTML", (message, html, data) => {
 								ui.notifications.warn(
 									game.i18n.localize("USR.NotifyNotEnoughPosition"),
 								);
-								return;
+								return false;
 							}
 
 							// Execute Roll
 							let rollResult;
 
 							if (itemId === "unarmed") {
-								let difficulty = 3;
-								if (inCombat) {
-									const stance = templateData.target.stance;
-									if (stance === "aggressive") difficulty = 2;
-									else if (stance === "neutral") difficulty = 3;
-									else if (stance === "defensive") difficulty = 4;
-								}
+								const difficulty = inCombat
+									? getDefenseDifficulty(templateData.target.stance)
+									: 3;
 
 								rollResult = await game.usr.usrRoll({
 									actor: target,
@@ -356,7 +345,6 @@ Hooks.on("renderChatMessageHTML", (message, html, data) => {
 								target,
 								attacker,
 							);
-							dialog.close();
 						},
 					},
 					{
@@ -371,7 +359,6 @@ Hooks.on("renderChatMessageHTML", (message, html, data) => {
 								target,
 								attacker,
 							);
-							dialog.close();
 						},
 					},
 				],
@@ -454,11 +441,17 @@ function isInteractionResolved(message) {
  * They are functions so the text is localized when the update is made.
  */
 const SOCKET_MESSAGE_UPDATES = {
-	resolveInteraction: () => ({
-		"flags.usr.attackData.resolved": true,
-		content: `<div class="usr resolved-placeholder">${game.i18n.localize("USR.CombatResolvedPlaceholder")}</div>`,
-	}),
-	markRerolled: () => ({ "flags.usr.rollData.rerolled": true }),
+	resolveInteraction: {
+		requiredFlag: "attackData",
+		update: () => ({
+			"flags.usr.attackData.resolved": true,
+			content: `<div class="usr resolved-placeholder">${game.i18n.localize("USR.CombatResolvedPlaceholder")}</div>`,
+		}),
+	},
+	markRerolled: {
+		requiredFlag: "rollData",
+		update: () => ({ "flags.usr.rollData.rerolled": true }),
+	},
 };
 
 async function resolveInteraction(
@@ -470,54 +463,60 @@ async function resolveInteraction(
 ) {
 	if (isInteractionResolved(attackMsg)) return;
 	resolvingInteractions.add(attackMsg.id);
-	console.log("USR | Resolving Combat Interaction", {
-		attackData,
-		defenseRoll,
-	});
-
-	const defenseSuccesses = defenseRoll?.successes ?? 0;
-	const netSuccesses = attackData.attackSuccesses - defenseSuccesses;
-
-	// Prepare updated data for the summary message
-	const summaryData = foundry.utils.deepClone(attackData);
-	summaryData.resolved = true;
-	summaryData.defenseSuccesses = defenseSuccesses;
-	summaryData.netSuccesses = netSuccesses;
-	summaryData.roll = defenseRoll; // Show defense roll at the top
-
-	const updatedContent = await foundry.applications.handlebars.renderTemplate(
-		"systems/usr/templates/chat/combat-interaction.hbs",
-		summaryData,
-	);
-
-	// 1. Create a NEW summary message sent by the DEFENDER
-	const summaryMessageData = {
-		content: updatedContent,
-		speaker: ChatMessage.getSpeaker({ actor: target }),
-		flavor: game.i18n.localize("USR.CombatResult"),
-		flags: {
-			usr: {
-				attackData: summaryData,
-			},
-		},
-	};
-	await ChatMessage.create(summaryMessageData);
-
-	// 2. Mark the original message as resolved. Non-owners ask the active GM
-	// (or the message author) to do it via socket.
-	if (attackMsg.isOwner) {
-		await attackMsg.update(SOCKET_MESSAGE_UPDATES.resolveInteraction());
-	} else {
-		game.socket.emit("system.usr", {
-			type: "resolveInteraction",
-			messageId: attackMsg.id,
+	try {
+		console.log("USR | Resolving Combat Interaction", {
+			attackData,
+			defenseRoll,
 		});
-	}
 
-	// Auto-roll damage in a SEPARATE message only if hit
-	if (netSuccesses > 0) {
-		const weapon = attacker.items.get(attackData.item.id) || attackData.item;
-		await game.usr.rollDamage(attacker, weapon, netSuccesses, target);
+		const defenseSuccesses = defenseRoll?.successes ?? 0;
+		const netSuccesses = attackData.attackSuccesses - defenseSuccesses;
+
+		// Prepare updated data for the summary message
+		const summaryData = foundry.utils.deepClone(attackData);
+		summaryData.resolved = true;
+		summaryData.defenseSuccesses = defenseSuccesses;
+		summaryData.netSuccesses = netSuccesses;
+		summaryData.roll = defenseRoll; // Show defense roll at the top
+
+		const updatedContent = await foundry.applications.handlebars.renderTemplate(
+			"systems/usr/templates/chat/combat-interaction.hbs",
+			summaryData,
+		);
+
+		// 1. Create a NEW summary message sent by the DEFENDER
+		const summaryMessageData = {
+			content: updatedContent,
+			speaker: ChatMessage.getSpeaker({ actor: target }),
+			flavor: game.i18n.localize("USR.CombatResult"),
+			flags: {
+				usr: {
+					attackData: summaryData,
+				},
+			},
+		};
+		await ChatMessage.create(summaryMessageData, messageModeOptions());
+
+		// 2. Mark the original message as resolved. Non-owners ask the active GM
+		// (or the message author) to do it via socket.
+		if (attackMsg.isOwner) {
+			await attackMsg.update(
+				SOCKET_MESSAGE_UPDATES.resolveInteraction.update(),
+			);
+		} else {
+			game.socket.emit("system.usr", {
+				type: "resolveInteraction",
+				messageId: attackMsg.id,
+			});
+		}
+
+		// Auto-roll damage in a SEPARATE message only if hit
+		if (netSuccesses > 0) {
+			const weapon = attacker.items.get(attackData.item.id) || attackData.item;
+			await game.usr.rollDamage(attacker, weapon, netSuccesses, target);
+		}
+	} finally {
+		resolvingInteractions.delete(attackMsg.id);
 	}
 }
 
@@ -739,7 +738,7 @@ async function createItemMacro(data, slot) {
 	const item = await Item.fromDropData(data);
 
 	// Create the macro command using the uuid.
-	const command = `game.usr.rollItemMacro("${data.uuid}");`;
+	const command = `game.usr.rollItemMacro(${JSON.stringify(data.uuid)});`;
 	let macro = game.macros.find(
 		(m) => m.name === item.name && m.command === command,
 	);
@@ -756,8 +755,7 @@ async function createItemMacro(data, slot) {
 }
 
 /**
- * Create a Macro from an Item drop.
- * Get an existing item macro if one exists, otherwise create a new one.
+ * Roll an owned Item from a hotbar macro using its UUID.
  * @param {string} itemUuid
  */
 function rollItemMacro(itemUuid) {
