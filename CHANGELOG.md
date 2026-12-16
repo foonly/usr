@@ -1,5 +1,50 @@
 # Changelog
 
+## 1.10.0 (2026-12-16)
+
+#### Features
+
+- i18n: add document type labels (dbcc9f3)
+- i18n: localize actor, trait and item sheets (bcf0084)
+- i18n: localize combat, tracker, defense and system messages (9ef6eb8)
+- i18n: localize damage, healing, trauma and edit dialogs (63db3a1)
+- i18n: localize rolls, damage results and XP rolls (0eae8be)
+- i18n: add localization keys for all user-facing text (2515659)
+- i18n: localize wound and hit location labels (f129e87)
+- sheet: ask for confirmation before deleting an item (42147d1)
+
+#### Bug Fixes
+
+- address code quality audit findings (827e4da)
+- chat: escape sheet roll labels used as chat flavor (d0e6c2a)
+- chat: escape item names in chat flavor and content (9c8a737)
+- item: only set a default icon for types that have one (ea278f9)
+- combat-tracker: hide the active turn highlight in phases 1-2 (20f2ed7)
+- damage: show what armor actually deflected in burst hits (ec7f6af)
+- roll: don't spend ammo on rolls that never happen (e3fe910)
+
+#### Performance Improvements
+
+- token: only redraw the position bar when it changes (14ed7a8)
+
+#### Refactor
+
+- roll: share trait defaults and XP logic (1529189)
+- copy actor data before editing it for an update (fdc0b60)
+- drop helpers core already provides and merge ready hooks (c5dcfe8)
+- combat-tracker: stop changing core's default options (136db5e)
+
+#### Styles
+
+- chat: wrap roll totals between words (1e1b970)
+- damage: put the armor and penetration breakdown on its own line (9157d78)
+
+#### Maintenance
+
+- remove the unfinished Active Effects code (7361e67)
+- remove dead code and unused schema fields (bae2995)
+- roll: remove the unused custom roll dialog (cec2848)
+
 ### 1.9.1 (2026-10-02)
 
 #### Bug Fixes
@@ -455,4 +500,3 @@
 - Some extra stuff. (ec1a09b)
 - Boilerplate system (103abdf)
 - Initial commit (af65623)
-
