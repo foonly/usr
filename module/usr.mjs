@@ -13,6 +13,7 @@ import { usrCombatTracker } from "./sheets/combat-tracker.mjs";
 import { preloadHandlebarsTemplates } from "./helpers/templates.mjs";
 import { usr } from "./helpers/config.mjs";
 import { usrRoll, rollDamage, handleReroll } from "./helpers/roll.mjs";
+import { applyIncomingDamage } from "./helpers/damage.mjs";
 import {
 	MIGRATION_VERSION,
 	migrateWorld,
@@ -127,17 +128,27 @@ Hooks.once("init", async function () {
 Hooks.once("ready", async function () {
 	// Register socket listener for message updates (required for non-owners to update attack messages)
 	game.socket.on("system.usr", async (request) => {
-		const spec = SOCKET_MESSAGE_UPDATES[request?.type];
-		if (!spec) return;
-		const message = game.messages.get(request.messageId);
-		if (!message || !message.getFlag("usr", spec.requiredFlag)) return;
+		const message = game.messages.get(request?.messageId);
+		if (!message) return;
 
 		// Exactly one client handles the update: the active GM, or the
 		// message author if no GM is connected.
 		const activeGM = game.users.activeGM;
 		const handler = activeGM ?? (message.author?.active ? message.author : null);
-		if (handler?.id === game.user.id) {
-			await message.update(spec.update());
+		if (handler?.id !== game.user.id) return;
+
+		if (request.type === "resolveInteraction") {
+			await applyInteractionResolution(message, request.defenseRoll);
+		} else if (
+			request.type === "markRerolled" &&
+			message.getFlag("usr", "rollData")
+		) {
+			await message.update({ "flags.usr.rollData.rerolled": true });
+		} else if (
+			request.type === "markDamageApplied" &&
+			message.getFlag("usr", "damageData")
+		) {
+			await message.update({ "flags.usr.damageData.applied": true });
 		}
 	});
 
@@ -207,6 +218,80 @@ Hooks.on("renderChatMessageHTML", (message, html, data) => {
 				bindReroll(".white-reroll", "white");
 				bindReroll(".green-reroll", "green");
 			}
+		}
+	}
+
+	// Handle direct "Resist & Apply" damage buttons on damage roll messages
+	const damageData = message.getFlag("usr", "damageData");
+	const damageButtons = html.querySelector(".damage-apply-buttons");
+	if (damageButtons) {
+		const target = damageData?.targetUuid
+			? fromUuidSync(damageData.targetUuid)
+			: null;
+
+		if (
+			!damageData ||
+			damageData.applied ||
+			!target ||
+			(!target.isOwner && !game.user.isGM)
+		) {
+			damageButtons.remove();
+		} else {
+			const redBtn = damageButtons.querySelector(".apply-resist-red");
+			if (redBtn && !(target.system.chips?.red > 0)) {
+				redBtn.remove();
+			}
+
+			const setButtonsDisabled = (disabled) => {
+				damageButtons
+					.querySelectorAll("button")
+					.forEach((btn) => (btn.disabled = disabled));
+			};
+
+			const bindApply = (selector, spendRed) => {
+				const btn = damageButtons.querySelector(selector);
+				if (!btn) return;
+				btn.addEventListener("click", async (event) => {
+					event.preventDefault();
+					if (
+						applyingDamageMessages.has(message.id) ||
+						message.getFlag("usr", "damageData")?.applied
+					) {
+						return;
+					}
+					if (spendRed && !(target.system.chips?.red > 0)) {
+						ui.notifications.error(
+							game.i18n.format("USR.NotifyNoChips", {
+								chip: game.i18n.localize("USR.ChipRed"),
+							}),
+						);
+						return;
+					}
+					applyingDamageMessages.add(message.id);
+					setButtonsDisabled(true);
+					try {
+						if (message.isOwner) {
+							await message.update({ "flags.usr.damageData.applied": true });
+						} else {
+							game.socket.emit("system.usr", {
+								type: "markDamageApplied",
+								messageId: message.id,
+							});
+						}
+						await applyIncomingDamage(target, {
+							amount: damageData.amount,
+							type: damageData.type,
+							location: damageData.location,
+							spendRed,
+						});
+					} finally {
+						applyingDamageMessages.delete(message.id);
+					}
+				});
+			};
+
+			bindApply(".apply-resist", false);
+			bindApply(".apply-resist-red", true);
 		}
 	}
 
@@ -424,6 +509,12 @@ Hooks.on("renderChatMessageHTML", (message, html, data) => {
 const resolvingInteractions = new Set();
 
 /**
+ * Message ids of damage cards currently being applied by this client.
+ * @type {Set<string>}
+ */
+const applyingDamageMessages = new Set();
+
+/**
  * Check whether a combat interaction message has already been resolved.
  * @param {ChatMessage} message
  * @returns {boolean}
@@ -436,23 +527,61 @@ function isInteractionResolved(message) {
 }
 
 /**
- * Chat message updates that non-owners may request through the system socket.
- * Only these fixed updates are applied, never data sent by the client.
- * They are functions so the text is localized when the update is made.
+ * Extract only the display fields of a defense roll result so socket payloads
+ * stay minimal and never carry arbitrary HTML.
+ * @param {object|null|undefined} defenseRoll
+ * @returns {object|null}
  */
-const SOCKET_MESSAGE_UPDATES = {
-	resolveInteraction: {
-		requiredFlag: "attackData",
-		update: () => ({
-			"flags.usr.attackData.resolved": true,
-			content: `<div class="usr resolved-placeholder">${game.i18n.localize("USR.CombatResolvedPlaceholder")}</div>`,
-		}),
-	},
-	markRerolled: {
-		requiredFlag: "rollData",
-		update: () => ({ "flags.usr.rollData.rerolled": true }),
-	},
-};
+function sanitizeDefenseRoll(defenseRoll) {
+	if (!defenseRoll || typeof defenseRoll !== "object") return null;
+	const successes = Number.isFinite(defenseRoll.successes)
+		? Math.max(0, Math.floor(defenseRoll.successes))
+		: 0;
+	const dice = Array.isArray(defenseRoll.dice)
+		? defenseRoll.dice.map((d) => ({
+				value: Number(d?.value) || 0,
+				success: !!d?.success,
+			}))
+		: [];
+	return {
+		formula: typeof defenseRoll.formula === "string" ? defenseRoll.formula : "",
+		total: typeof defenseRoll.total === "string" ? defenseRoll.total : "",
+		type: "d10",
+		successes,
+		dice,
+	};
+}
+
+/**
+ * Update an attack chat message in place with the resolved defense result.
+ * Must be run by a client with permission to update the message (owner or GM).
+ * @param {ChatMessage} attackMsg
+ * @param {object|null} defenseRoll
+ */
+async function applyInteractionResolution(attackMsg, defenseRoll) {
+	const attackData = attackMsg.getFlag("usr", "attackData");
+	if (!attackData || attackData.resolved) return;
+
+	const sanitizedDefense = sanitizeDefenseRoll(defenseRoll);
+	const defenseSuccesses = sanitizedDefense?.successes ?? 0;
+	const netSuccesses = attackData.attackSuccesses - defenseSuccesses;
+
+	const summaryData = foundry.utils.deepClone(attackData);
+	summaryData.resolved = true;
+	summaryData.defenseSuccesses = defenseSuccesses;
+	summaryData.netSuccesses = netSuccesses;
+	summaryData.defenseRoll = sanitizedDefense;
+
+	const updatedContent = await foundry.applications.handlebars.renderTemplate(
+		"systems/usr/templates/chat/combat-interaction.hbs",
+		summaryData,
+	);
+
+	await attackMsg.update({
+		content: updatedContent,
+		"flags.usr.attackData": summaryData,
+	});
+}
 
 async function resolveInteraction(
 	attackMsg,
@@ -469,51 +598,28 @@ async function resolveInteraction(
 			defenseRoll,
 		});
 
-		const defenseSuccesses = defenseRoll?.successes ?? 0;
+		const sanitizedDefense = sanitizeDefenseRoll(defenseRoll);
+		const defenseSuccesses = sanitizedDefense?.successes ?? 0;
 		const netSuccesses = attackData.attackSuccesses - defenseSuccesses;
 
-		// Prepare updated data for the summary message
-		const summaryData = foundry.utils.deepClone(attackData);
-		summaryData.resolved = true;
-		summaryData.defenseSuccesses = defenseSuccesses;
-		summaryData.netSuccesses = netSuccesses;
-		summaryData.roll = defenseRoll; // Show defense roll at the top
-
-		const updatedContent = await foundry.applications.handlebars.renderTemplate(
-			"systems/usr/templates/chat/combat-interaction.hbs",
-			summaryData,
-		);
-
-		// 1. Create a NEW summary message sent by the DEFENDER
-		const summaryMessageData = {
-			content: updatedContent,
-			speaker: ChatMessage.getSpeaker({ actor: target }),
-			flavor: game.i18n.localize("USR.CombatResult"),
-			flags: {
-				usr: {
-					attackData: summaryData,
-				},
-			},
-		};
-		await ChatMessage.create(summaryMessageData, messageModeOptions());
-
-		// 2. Mark the original message as resolved. Non-owners ask the active GM
-		// (or the message author) to do it via socket.
+		// Update the original attack message in place. Non-owners ask the active GM
+		// (or the message author) to perform the update via socket.
 		if (attackMsg.isOwner) {
-			await attackMsg.update(
-				SOCKET_MESSAGE_UPDATES.resolveInteraction.update(),
-			);
+			await applyInteractionResolution(attackMsg, sanitizedDefense);
 		} else {
 			game.socket.emit("system.usr", {
 				type: "resolveInteraction",
 				messageId: attackMsg.id,
+				defenseRoll: sanitizedDefense,
 			});
 		}
 
 		// Auto-roll damage in a SEPARATE message only if hit
 		if (netSuccesses > 0) {
 			const weapon = attacker.items.get(attackData.item.id) || attackData.item;
-			await game.usr.rollDamage(attacker, weapon, netSuccesses, target);
+			await game.usr.rollDamage(attacker, weapon, netSuccesses, target, false, {
+				bypassArmor: !!attackData.bypassArmor,
+			});
 		}
 	} finally {
 		resolvingInteractions.delete(attackMsg.id);
@@ -530,12 +636,26 @@ async function resolveInteraction(
  */
 Hooks.on("targetToken", (user, token, targeted) => {
 	if (user.id !== game.user.id) return;
-	if (!targeted) return;
+
+	const refreshActorSheets = () => {
+		for (const app of foundry.applications.instances.values()) {
+			if (app instanceof usrActorSheet && app.rendered) {
+				app.render();
+			}
+		}
+	};
+
+	if (!targeted) {
+		refreshActorSheets();
+		return;
+	}
 
 	// Enforce single target
 	for (let t of user.targets) {
 		if (t !== token) t.setTarget(false, { releaseOthers: false, group: true });
 	}
+
+	refreshActorSheets();
 
 	if (!game.combat?.active || game.combat.getFlag("usr", "phase") !== 3) return;
 

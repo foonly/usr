@@ -62,3 +62,32 @@ export function getDefenseWeapons(target) {
 
 	return weapons;
 }
+
+/**
+ * Highest Cover value among a target actor's equipped armor items (0 if unarmored).
+ * @param {Actor|null|undefined} target
+ * @returns {number}
+ */
+export function getTargetMaxCover(target) {
+	if (!target) return 0;
+	let maxCover = 0;
+	for (const item of target.items) {
+		if (item.type === "armor" && item.system.equipped) {
+			const cover = item.system.cover ?? 0;
+			if (cover > maxCover) maxCover = cover;
+		}
+	}
+	return maxCover;
+}
+
+/**
+ * Attack dice penalty for attempting to bypass a target's armor in melee.
+ * Always at least -1.
+ * @param {number} quickness
+ * @param {Actor|null|undefined} target
+ * @returns {number}
+ */
+export function getBypassPenalty(quickness, target) {
+	const maxCover = getTargetMaxCover(target);
+	return Math.min(-1, (quickness ?? 0) - maxCover);
+}

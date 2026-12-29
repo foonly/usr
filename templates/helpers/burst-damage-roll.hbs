@@ -49,6 +49,19 @@
 				</div>
 				{{/if}}
 			</div>
+
+			{{#if canApplyDamage}}
+			<div class="damage-apply-buttons">
+				<button type="button" class="apply-damage-btn apply-resist">
+					<i class="fa-solid fa-person-burst"></i> {{localize "USR.ApplyDamage"}}
+				</button>
+				{{#if hasTargetRedChip}}
+				<button type="button" class="apply-damage-btn apply-resist-red">
+					<i class="fa-solid fa-shield-halved"></i> {{localize "USR.ApplyDamageRedChip"}}
+				</button>
+				{{/if}}
+			</div>
+			{{/if}}
 		</div>
 	</div>
 </div>

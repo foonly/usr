@@ -34,12 +34,13 @@ export class usrActor extends Actor {
 		const systemData = this.system;
 		if (!systemData.traits) return;
 
+		const incapacitatedShort = game.i18n.localize("USR.IncapacitatedShort");
 		// Damage calculations.
 		const monitor = [];
 		for (let i = 0; i < 12; i++) {
 			let modifier = (usr.damageModifier[i + 1] ?? -10).toString();
 			if (modifier === "-10") {
-				modifier = "X";
+				modifier = incapacitatedShort;
 			}
 			if (modifier === "0") {
 				modifier = "";
@@ -149,7 +150,7 @@ export class usrActor extends Actor {
 		const modifier = baseModifier + encumbranceGeneral;
 		let modifierText = modifier.toString();
 		if (modifier < -9) {
-			modifierText = "X";
+			modifierText = incapacitatedShort;
 		} else if (modifier > -1) {
 			modifierText = game.i18n.localize("USR.None");
 		}

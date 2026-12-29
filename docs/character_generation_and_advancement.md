@@ -2,9 +2,9 @@
 
 ### Experience (XP)
 
-- **Rolling for XP:** When using a trait/specialization, the character may earn an XP check. If the roll was not a critical, the character "pays" 1 XP or uses a "Free Roll" earned from usage.
-- **Trait Increase:** Needs 5 dots. Roll 2D10; total must be $> (\text{Value} \times 2 + 6)$.
-- **Specialization Increase:** Needs 3 dots. Roll 2D10; total must be $> (\text{Value} \times 3 + 10)$.
+- **Rolling for XP:** Using a trait or specialization earns usage marks toward a "Free Roll" (1 mark for Easy/Routine, 2 for Normal, 3 for Tricky or harder; Free Roll tiers unlock at 1, 8, and 64 marks). To attempt an XP check, the character spends a Free Roll earned from usage, or pays 1 XP.
+- **Trait Increase:** Needs 5 dots. Roll 2D10; total must be $> (\text{Value} \times 2 + 6)$. Max trait value is 7.
+- **Specialization Increase:** Needs 3 dots. Roll 2D10; total must be $> (\text{Value} \times 3 + 10)$. Max specialization value is 3 (and must be lower than the parent skill).
 
 ---
 
@@ -22,7 +22,7 @@
 | 16-18 |    5    |    3    |    2    |    1    |
 | 19-20 |    6    |    2    |    2    |    1    |
 
-### Learning Value Table (Based on Intelligence/Knowledge)
+### Learning Value Table (Based on Intelligence)
 
 | Value | Easy | Medium | Hard |
 | :---: | :--: | :----: | :--: |

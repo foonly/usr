@@ -9,7 +9,11 @@ import {
 	useChip,
 } from "../helpers/dialog.mjs";
 import { usr } from "../helpers/config.mjs";
-import { getDefenseDifficulty, getStance } from "../helpers/combat.mjs";
+import {
+	getBypassPenalty,
+	getDefenseDifficulty,
+	getStance,
+} from "../helpers/combat.mjs";
 import { messageModeOptions } from "../helpers/chat.mjs";
 
 const { HandlebarsApplicationMixin } = foundry.applications.api;
@@ -209,6 +213,18 @@ export class usrActorSheet extends HandlebarsApplicationMixin(ActorSheet) {
 			"-4": "-4",
 		};
 
+		const targetToken = game.user.targets.first();
+		const targetActor = targetToken?.actor ?? null;
+		const currentTarget = targetToken
+			? {
+					name: targetToken.name,
+					img:
+						targetToken.document?.texture?.src ||
+						targetActor?.img ||
+						CONST.DEFAULT_TOKEN,
+				}
+			: null;
+
 		Object.assign(context, {
 			actor: actorData,
 			items,
@@ -222,6 +238,7 @@ export class usrActorSheet extends HandlebarsApplicationMixin(ActorSheet) {
 			customModifier,
 			customModifierContinuous,
 			customModOptions,
+			currentTarget,
 		});
 
 		if (actorData.type === "character") {
@@ -366,6 +383,8 @@ export class usrActorSheet extends HandlebarsApplicationMixin(ActorSheet) {
 			system: {
 				damage: Math.round(fortitude * 0.75),
 				lethality: "stun",
+				quickness: 4,
+				impact: Math.max(1, Math.ceil(fortitude / 3)),
 				defenseBonus: -1,
 				reach: 0,
 				specialization: unarmedSpec?.title ?? "",
@@ -626,6 +645,7 @@ export class usrActorSheet extends HandlebarsApplicationMixin(ActorSheet) {
 			dataset.rollType &&
 			(dataset.rollType === "item" ||
 				dataset.rollType === "attack" ||
+				dataset.rollType === "bypass" ||
 				dataset.rollType === "defend")
 		) {
 			const itemId = element.closest(".item")?.dataset.itemId;
@@ -634,17 +654,26 @@ export class usrActorSheet extends HandlebarsApplicationMixin(ActorSheet) {
 				const spec = unarmedData.system.specialization;
 				const stance = getStance(this.actor);
 
-				if (dataset.rollType === "attack") {
+				if (dataset.rollType === "attack" || dataset.rollType === "bypass") {
 					// Same defensive stance penalty as weapon attacks (see usrItem#roll)
 					let flavor = game.i18n.format("USR.SheetUnarmedAttack", {
 						name: unarmedData.name,
 					});
-					let diceBonus = 0;
+					let difficultyModifier = 0;
 					if (stance === "defensive") {
-						diceBonus = -1;
+						difficultyModifier -= 1;
 						flavor += ` ${game.i18n.format("USR.StanceTag", {
 							stance: game.i18n.localize("USR.StanceDefensive"),
 						})}`;
+					}
+					const bypassArmor = dataset.rollType === "bypass";
+					if (bypassArmor) {
+						const targetActor = game.user.targets.first()?.actor ?? null;
+						difficultyModifier += getBypassPenalty(
+							unarmedData.system.quickness,
+							targetActor,
+						);
+						flavor += ` ${game.i18n.localize("USR.BypassArmorTag")}`;
 					}
 					return usrRoll({
 						actor: this.actor,
@@ -652,7 +681,8 @@ export class usrActorSheet extends HandlebarsApplicationMixin(ActorSheet) {
 						spec: spec,
 						flavor,
 						difficulty: 4,
-						diceBonus,
+						difficultyModifier,
+						bypassArmor,
 						item: unarmedData,
 					});
 				} else if (dataset.rollType === "defend") {

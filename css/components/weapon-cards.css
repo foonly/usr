@@ -1,4 +1,41 @@
 .usr {
+	.combat-target {
+		display: flex;
+		align-items: center;
+		gap: 0.5rem;
+		padding: 0.5rem 0.75rem;
+		margin-top: 0.5rem;
+		border: 1px solid var(--usr-border);
+		border-radius: 8px;
+		background: var(--usr-surface-1);
+
+		.target-label {
+			color: var(--usr-text-muted);
+			font-weight: 700;
+			text-transform: uppercase;
+			font-size: 0.75rem;
+			display: flex;
+			align-items: center;
+			gap: 0.35rem;
+		}
+
+		.target-img {
+			border-radius: 4px;
+			border: 1px solid var(--usr-border);
+			object-fit: cover;
+		}
+
+		.target-name {
+			color: var(--usr-text-strong);
+			font-weight: 700;
+		}
+
+		.target-none {
+			color: var(--usr-text-muted);
+			font-style: italic;
+		}
+	}
+
 	.combat-weapons {
 		display: flex;
 		flex-direction: column;
@@ -54,7 +91,8 @@
 			gap: 0.5rem;
 			font-size: 0.9rem;
 
-			&.has-fire-mode {
+			&.has-fire-mode,
+			&.melee-stats {
 				grid-template-columns: repeat(5, 1fr);
 			}
 

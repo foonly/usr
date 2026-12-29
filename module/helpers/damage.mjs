@@ -156,6 +156,41 @@ export async function addDamage(actor) {
 	}).render({ force: true });
 }
 
+/**
+ * Apply incoming damage to an actor using the resist mechanic, optionally
+ * spending a Red Fate Chip first to halve incoming damage (rounded down).
+ * @param {Actor} actor
+ * @param {object} options
+ * @param {number} options.amount
+ * @param {string} options.type       Wound key ("x", "l", "m", "s", "d")
+ * @param {string} [options.location] Body area ("head", "arms", "torso", "legs", "none")
+ * @param {boolean} [options.spendRed]
+ * @returns {Promise<boolean>}
+ */
+export async function applyIncomingDamage(
+	actor,
+	{ amount, type, location = "none", spendRed = false },
+) {
+	if (!actor || !(amount > 0)) return false;
+	const args = { amount, type, location, spendRed };
+	if (args.spendRed) {
+		const redChips = actor.system.chips?.red ?? 0;
+		if (redChips <= 0) {
+			ui.notifications.error(
+				game.i18n.format("USR.NotifyNoChips", {
+					chip: game.i18n.localize("USR.ChipRed"),
+				}),
+			);
+			return false;
+		}
+		await applyRedChipMitigation(actor, args);
+	}
+	if (args.amount > 0) {
+		await resistDamage(args.amount, args.type, actor, args.location);
+	}
+	return true;
+}
+
 async function resistDamage(amount, type, actor, location = "none") {
 	const resist = actor.system.damage.resistance[type];
 	const woundLabel = game.i18n.localize(usr.wounds[type].label);

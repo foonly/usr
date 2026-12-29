@@ -6,7 +6,7 @@ Physical injuries are tracked using a 12-box monitor. As these boxes fill, the c
 
 | Boxes Filled     | 1–2 | 3–4 | 5–6 | 7–8 | 9–10 | 11–12                 |
 | ---------------- | --- | --- | --- | --- | ---- | --------------------- |
-| **Dice Penalty** | 0   | -1  | -2  | -3  | -4   | **Incapacitated (X)** |
+| **Dice Penalty** | 0   | -1  | -2  | -3  | -4   | **Incapacitated (INC)** |
 
 - **Incapacitation:** At 11 or more filled boxes, the character becomes fully incapacitated and can no longer perform any physical or mental actions.
 
@@ -62,7 +62,7 @@ $$\text{Max Blood Pool} = 4 + \text{Fortitude}$$
 - **Hypovolemic Shock Threshold:** If a character loses **over half** of their maximum Blood Pool capacity, their body enters acute shock.
 - _Consciousness Check:_ The character must pass a standard **Willpower check** (Normal Difficulty, 4 dice) at the start of every combat round to remain conscious.
 
-- _Falter Modifier:_ Due to severe weakness, any physical task requires 1 fewer success than normal to completely fail, meaning complications from rolling Tens trigger much faster.
+- _Falter Modifier:_ Due to severe weakness, physical tasks suffer a -1 success penalty (making rolls fail and complications from rolling Tens trigger more easily).
 
 ---
 
@@ -78,15 +78,15 @@ Sustaining significant physical injury risks immediate physical shock, severe he
 | Total Roll   | Narrative Result         | Immediate Mechanical Effect                                                                                                                                                                | Systemic Bleeding Status |
 | ------------ | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------ |
 | **Up to 13** | **Glancing Blow**        | Shaken. No additional mechanical penalties.                                                                                                                                                | No Bleeding              |
-| **14–16**    | **Faltering Pain**       | Must pass a **Willpower check** (Normal, 4 dice) or drop to the _Worst_ position on the combat monitor.                                                                                    | No Bleeding              |
+| **14–16**    | **Faltering Pain**       | Must pass a **Willpower check** (Normal, 4 dice) or drop to Position **0** on the combat monitor.                                                                                          | No Bleeding              |
 | **17–18**    | **Flesh Wound**          | The injury cuts deep into soft tissue but misses vitals.                                                                                                                                   | **Low Bleeding**         |
-| **19–20**    | **Grizzled Scar**        | Bleeds heavily. The character gains a prominent, permanent narrative scar across the impacted hit location.                                                                                | **Medium Bleeding**      |
+| **19–20**    | **Grizzled Scar**        | Bleeds heavily. The character gains a prominent, permanent scar across the impacted hit location (See _Trauma Sub-Table_).                                                                 | **Medium Bleeding**      |
 | **21–22**    | **Blunt Trauma**         | The blow cracks skeletal structures or severely bruises internal systems. Drop prone and lose your next main action.                                                                       | **Low Bleeding**         |
-| **23–24**    | **Bone Fracture**        | A bone is cracked, shattered, or dislocated. The character suffers a permanent minor impairment to a skill (See _Trauma Sub-Table_).                                                       | **Low Bleeding**         |
+| **23–24**    | **Bone Fracture**        | A bone is cracked, shattered, or dislocated. The character suffers a permanent minor impairment to an attribute or skill (See _Trauma Sub-Table_).                                         | **Low Bleeding**         |
 | **25–26**    | **Arterial Gash**        | A major blood vessel is severed. The character immediately falls prone from sudden fluid loss.                                                                                             | **High Bleeding**        |
 | **27–29**    | **Traumatic Knockout**   | The character is instantly knocked unconscious. They may attempt a **Willpower check** (Hard, 2 dice) at the start of each round to wake up.                                               | **Medium Bleeding**      |
-| **30–31**    | **Severe Nerve Injury**  | Brutal trauma to the skull, spine, or nervous system. The character falls unconscious and permanently loses 1 point from a mental or sensory attribute (See _Trauma Sub-Table_).           | **Low Bleeding**         |
-| **32–34**    | **Catastrophic Maiming** | Complete destruction or mangling of a limb or organ. The character falls unconscious and permanently loses 1 point from a physical attribute and a related skill (See _Trauma Sub-Table_). | **High Bleeding**        |
+| **30–31**    | **Severe Nerve Injury**  | Brutal trauma to the skull, spine, or nervous system. The character falls unconscious and permanently loses 1 point from an attribute (See _Trauma Sub-Table_).                            | **Low Bleeding**         |
+| **32–34**    | **Catastrophic Maiming** | Complete destruction or mangling of a limb or organ. The character falls unconscious and permanently loses attribute and/or skill capability (See _Trauma Sub-Table_).                     | **High Bleeding**        |
 | **35+**      | **Death's Door**         | The character collapses into a comatose state. They instantly lose 1D4 Blood Points from their pool right now.                                                                             | **High Bleeding**        |
 
 ---
@@ -113,7 +113,7 @@ The character loses **1 Blood Point every minute** (or every 12 combat rounds).
 
 _Triage Options:_
 
-- **Stop bleeding:** Time: 10 turns --- Requires a **Normal (4 dice) First Aid (Medicine) check** to reduce to _Low Bleeding_.
+- **Stop bleeding:** Time: 10 combat rounds --- Requires a **Normal (4 dice) First Aid (Medicine) check** to reduce to _Low Bleeding_.
 - **Stabilize:** Time: 3 minutes --- Requires a **Tricky (3 dice) Surgery (Medicine) check** to completely stop bleeding.
 
 ### High Bleeding:
@@ -122,8 +122,8 @@ The character loses **1 Blood Point at the end of every combat round**. When per
 
 _Triage Options:_
 
-- **Keep alive:** Time: 1+ turn --- This action requires a Normal (4 dice) First Aid (Medicine) check. If successful bleeding is stopped for as long as the character keeps doing the action.
-- **Stop bleeding:** Time: 5 turns --- Requires a **Tricky (3 dice) First Aid (Medicine) check** to reduce to _Medium Bleeding_.
+- **Keep alive:** Time: 1+ combat round --- This action requires a Normal (4 dice) First Aid (Medicine) check. If successful bleeding is stopped for as long as the character keeps doing the action.
+- **Stop bleeding:** Time: 5 combat rounds --- Requires a **Tricky (3 dice) First Aid (Medicine) check** to reduce to _Medium Bleeding_.
 - **Stabilize:** Time: 3 minutes --- Requires a **Hard (2 dice) Surgery (Medicine) check** to completely stop bleeding.
 
 ---
@@ -160,7 +160,7 @@ When the Trauma Table results in a permanent scar, fracture, nerve injury, or ma
 
 - **Severe Nerve Injury:** Deep internal trauma or spinal nerve damage causing chronic pain. Permanently lose **-1 to Willpower**.
 
-- **Catastrophic Maiming:** Internal organ destruction or severe structural spinal deformation. Permanently lose **-1 to Fortitude** (dynamically shrinking maximum Blood Pool capacity by 2 points).
+- **Catastrophic Maiming:** Internal organ destruction or severe structural spinal deformation. Permanently lose **-1 to Fortitude** (dynamically shrinking maximum Blood Pool capacity by 1 point).
 
 ### Legs (Locations: Legs A, Legs B)
 
@@ -170,7 +170,7 @@ When the Trauma Table results in a permanent scar, fracture, nerve injury, or ma
 
 - **Severe Nerve Injury:** Sciatic nerve damage or localized motor deficits. Permanently lose **-1 to Initiative**.
 
-- **Catastrophic Maiming:** Severely crippled or entirely missing leg. Permanently lose **-1 to Fortitude** and **-1 to Mobility**. Top running speed capabilities are permanently halved.
+- **Catastrophic Maiming:** Severely crippled or entirely missing leg. Permanently lose **-1 to Fortitude** (dynamically shrinking maximum Blood Pool capacity by 1 point) and **-1 to Mobility**. Top running speed capabilities are permanently halved.
 
 ---
 
@@ -187,7 +187,7 @@ HP is typically gained through rest (+1 for sleep, +1 for bed rest) or medical a
 
 ### Fate Chip Mitigation: The Red Chip
 
-A character can spend their collected **Red Chips** to directly alter fate and cheat death via two distinct methods:
+A character can spend their collected **Red Chips** to directly alter fate and cheat death via three distinct methods:
 
 - **Option A: Negate damage:** When a character suffers damage they may expend a Red chip to negate half the damage (rounded down) before resisting.
 

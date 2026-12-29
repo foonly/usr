@@ -54,8 +54,8 @@ How the chips are used is up to every group, feel free to define your own effect
 
 - **White:** Re-roll your last roll.
 - **Green:** Re-roll your last roll with an extra die, but only one success counts.
-- **Blue:** Roll an additional die if adding to an completed roll. Or two additional dice if adding to an upcoming roll.
-- **Red:** Negate taken damage.
+- **Blue:** Roll an additional die if adding to a completed roll. Or two additional dice if adding to an upcoming roll.
+- **Red:** Negate half of incoming damage (rounded down), skip a Trauma Roll, or reduce bleeding by one level (see Damage & Health).
 - **Black:** Gain position. In combat your position monitor is maxed out. Outside of combat, the GM will decide the effect.
 
 ## Encumbrance
@@ -64,7 +64,7 @@ The encumbrance system is completely optional, and if playing as pen & paper, on
 
 The system uses lbs as the weight unit for everything. Both because of being more logical in historical settings, and because it's a smaller unit so that we can define most weights as integers.
 
-In foundry, different modules can change the diplayed weights to kg or anything else.
+In Foundry, different modules can change the displayed weights to kg or anything else.
 
 The encumbrance system counts the weights of worn items as 50%, and assumes weapons and other items are packed in proper carrying rigs, so they are counted as 75%. Weight not packed properly would be counted as 100%.
 

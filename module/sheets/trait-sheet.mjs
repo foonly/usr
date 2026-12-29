@@ -204,7 +204,9 @@ export class TraitSheet extends HandlebarsApplicationMixin(ApplicationV2) {
 		// Start from the stored trait so roll counters gained while the editor
 		// was open are preserved; only fields shown in the form are overwritten.
 		const trait = this.getStoredTrait();
-		trait.value = Math.max(1, toInt(data.value, trait.value));
+		const traitMax = CONFIG.usr.traitMax || 7;
+		const specMax = CONFIG.usr.specMax || 3;
+		trait.value = Math.clamp(toInt(data.value, trait.value), 1, traitMax);
 		trait.modifier = toInt(data.modifier, trait.modifier);
 		trait.xp = Math.max(0, toInt(data.xp, trait.xp));
 		if (this.#clearedRolls.has("trait")) trait.roll = 0;
@@ -226,7 +228,7 @@ export class TraitSheet extends HandlebarsApplicationMixin(ApplicationV2) {
 				}
 
 				// A level of 0 means the specialization is not learned.
-				const value = toInt(valueField);
+				const value = Math.min(toInt(valueField), specMax);
 				if (value < 1) continue;
 
 				spec.push({

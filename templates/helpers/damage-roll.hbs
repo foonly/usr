@@ -37,7 +37,12 @@
 					>{{totalDamage}} ({{baseDamage}} + {{bonusDamage}})</span
 				>
 			</div>
-			{{#if deflectResult}}
+			{{#if bypassArmor}}
+			<div class="detail-row armor-bypassed">
+				<span class="label">{{localize "USR.Armor"}}:</span>
+				<span class="value">{{localize "USR.ArmorBypassed"}}</span>
+			</div>
+			{{/if}} {{#if deflectResult}}
 			<div class="detail-row armor-deflect">
 				<span class="label"
 					>{{localize "USR.DamageArmorRoll" location=deflectResult.coverageLabel}}:</span
@@ -59,11 +64,35 @@
 				<span class="label">{{localize "USR.DamageNetDeflect"}}:</span>
 				<span class="value">-{{deflectResult.netDeflect}}</span>
 			</div>
-			{{/if}} {{/if}} {{#if (eq damage 0)}}
+			{{/if}} {{/if}} {{#if impactResult}}
+			<div class="detail-row armor-impact">
+				<span class="label">{{localize "USR.DamageImpact"}}:</span>
+				<span class="value"
+					>{{impactResult.weaponImpact}} + {{impactResult.bonusDamage}} −
+					{{impactResult.armorImpact}} = {{impactResult.damage}}
+					({{impactResult.lethality}})</span
+				>
+			</div>
+			{{/if}} {{#if (eq damage 0)}}
 			<div class="dice-total damage-total deflected">{{localize "USR.Deflected"}}</div>
+			{{else if impactResult.used}}
+			<div class="dice-total damage-total">
+				{{localize "USR.DamageImpactResult" damage=damage lethality=lethality}}
+			</div>
 			{{else}}
 			<div class="dice-total damage-total">
 				{{localize "USR.DamageResult" damage=damage lethality=lethality}}
+			</div>
+			{{/if}} {{#if canApplyDamage}}
+			<div class="damage-apply-buttons">
+				<button type="button" class="apply-damage-btn apply-resist">
+					<i class="fa-solid fa-person-burst"></i> {{localize "USR.ApplyDamage"}}
+				</button>
+				{{#if hasTargetRedChip}}
+				<button type="button" class="apply-damage-btn apply-resist-red">
+					<i class="fa-solid fa-shield-halved"></i> {{localize "USR.ApplyDamageRedChip"}}
+				</button>
+				{{/if}}
 			</div>
 			{{/if}}
 		</div>

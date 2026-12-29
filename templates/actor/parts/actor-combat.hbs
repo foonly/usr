@@ -1,4 +1,22 @@
 <section class="combat-overview">
+	<div class="combat-target {{#unless currentTarget}}no-target{{/unless}}">
+		<span class="target-label">
+			<i class="fa-solid fa-crosshairs"></i> {{localize "USR.Target"}}:
+		</span>
+		{{#if currentTarget}}
+		<img
+			class="target-img"
+			src="{{currentTarget.img}}"
+			title="{{currentTarget.name}}"
+			width="24"
+			height="24"
+		/>
+		<span class="target-name">{{currentTarget.name}}</span>
+		{{else}}
+		<span class="target-none">{{localize "USR.SheetNoTarget"}}</span>
+		{{/if}}
+	</div>
+
 	<section class="combat-weapons">
 		<h3 class="section-header">{{localize "USR.SheetWeapons"}}</h3>
 		<div class="weapon-cards">
@@ -17,13 +35,21 @@
 					<h4 class="weapon-name">{{unarmed.name}}</h4>
 					<div class="weapon-controls"></div>
 				</div>
-				<div class="card-stats">
+				<div class="card-stats melee-stats">
 					<div class="stat">
 						<span class="label">{{localize "USR.Damage"}}:</span>
 						<span class="value"
 							>{{unarmed.system.damage}} ({{localize
 							"USR.LethalityStun"}})</span
 						>
+					</div>
+					<div class="stat">
+						<span class="label">{{localize "USR.Quickness"}}:</span>
+						<span class="value">{{unarmed.system.quickness}}</span>
+					</div>
+					<div class="stat">
+						<span class="label">{{localize "USR.Impact"}}:</span>
+						<span class="value">{{unarmed.system.impact}}</span>
 					</div>
 					<div class="stat">
 						<span class="label">{{localize "USR.DefenseBonus"}}:</span>
@@ -37,6 +63,9 @@
 				<div class="card-buttons">
 					<button class="rollable weapon-roll" data-roll-type="attack">
 						<i class="fa-solid fa-swords"></i> {{localize "USR.Attack"}}
+					</button>
+					<button class="rollable weapon-roll" data-roll-type="bypass">
+						<i class="fa-solid fa-crosshairs"></i> {{localize "USR.BypassArmor"}}
 					</button>
 					<button class="rollable weapon-roll" data-roll-type="defend">
 						<i class="fa-solid fa-shield-halved"></i> {{localize "USR.Defend"}}
@@ -69,13 +98,21 @@
 						></a>
 					</div>
 				</div>
-				<div class="card-stats">
+				<div class="card-stats melee-stats">
 					<div class="stat">
 						<span class="label">{{localize "USR.Damage"}}:</span>
 						<span class="value"
 							>{{item.system.damage}} ({{localize (concat "USR.Lethality"
 							(capitalize item.system.lethality))}})</span
 						>
+					</div>
+					<div class="stat">
+						<span class="label">{{localize "USR.Quickness"}}:</span>
+						<span class="value">{{item.system.quickness}}</span>
+					</div>
+					<div class="stat">
+						<span class="label">{{localize "USR.Impact"}}:</span>
+						<span class="value">{{item.system.impact}}</span>
 					</div>
 					<div class="stat">
 						<span class="label">{{localize "USR.DefenseBonus"}}:</span>
@@ -89,6 +126,9 @@
 				<div class="card-buttons">
 					<button class="rollable weapon-roll" data-roll-type="attack">
 						<i class="fa-solid fa-swords"></i> {{localize "USR.Attack"}}
+					</button>
+					<button class="rollable weapon-roll" data-roll-type="bypass">
+						<i class="fa-solid fa-crosshairs"></i> {{localize "USR.BypassArmor"}}
 					</button>
 					<button class="rollable weapon-roll" data-roll-type="defend">
 						<i class="fa-solid fa-shield-halved"></i> {{localize "USR.Defend"}}

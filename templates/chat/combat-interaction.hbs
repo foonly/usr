@@ -60,7 +60,12 @@
 	</div>
 
 	<div class="interaction-details">
-		<p><strong>{{item.name}}</strong></p>
+		<p>
+			<strong>{{item.name}}</strong>
+			{{#if bypassArmor}}
+			<span class="bypass-tag">{{localize "USR.BypassArmorTag"}}</span>
+			{{/if}}
+		</p>
 	</div>
 
 	{{#unless resolved}}
@@ -71,7 +76,36 @@
 			</button>
 		</div>
 	</div>
-	{{else}}
+	{{else}} {{#if defenseRoll}}
+	<div class="usr dice-roll defense-roll">
+		<div class="roll-section-label">{{localize "USR.Defend"}}</div>
+		<div class="dice-result">
+			<div class="dice-formula">{{ defenseRoll.formula }}</div>
+			<div class="dice-tooltip">
+				<section class="tooltip-part">
+					<div class="dice">
+						<header class="part-header flexrow">
+							<span class="part-formula"
+								>{{ defenseRoll.dice.length }}{{ defenseRoll.type }}</span
+							>
+							<span class="part-total">{{defenseRoll.successes}}</span>
+						</header>
+						<ol class="dice-rolls">
+							{{#each defenseRoll.dice}}
+							<li
+								class="roll die {{ ../defenseRoll.type }}{{#if success }} success{{/if}}"
+							>
+								{{ value }}
+							</li>
+							{{/each}}
+						</ol>
+					</div>
+				</section>
+			</div>
+			<h4 class="dice-total">{{ defenseRoll.total }}</h4>
+		</div>
+	</div>
+	{{/if}}
 	<div class="interaction-status resolved-status">
 		<p
 			class="{{#if (gt netSuccesses 0)}}status-hit{{else}}status-defended{{/if}}"

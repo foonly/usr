@@ -1,6 +1,10 @@
 // Import helper/utility classes and constants.
 import { usrRoll } from "../helpers/roll.mjs";
-import { getDefenseDifficulty, getStance } from "../helpers/combat.mjs";
+import {
+	getBypassPenalty,
+	getDefenseDifficulty,
+	getStance,
+} from "../helpers/combat.mjs";
 import { messageModeOptions } from "../helpers/chat.mjs";
 
 /**
@@ -50,10 +54,15 @@ export class usrItem extends Item {
 		const actor = this.actor;
 		if (!actor) return;
 
-		// Handle attack and defend
-		if (options.rollType === "attack" || options.rollType === "defend") {
+		// Handle attack, bypass, and defend
+		if (
+			options.rollType === "attack" ||
+			options.rollType === "bypass" ||
+			options.rollType === "defend"
+		) {
 			const { rollType, ...rest } = options;
 			if (rollType === "attack") return this.roll(rest);
+			if (rollType === "bypass") return this.roll({ ...rest, bypassArmor: true });
 			return this.rollDefend(rest);
 		}
 
@@ -68,12 +77,22 @@ export class usrItem extends Item {
 			);
 			let label = `${foundry.utils.escapeHTML(item.name)} (${attackLabel})`;
 
-			let diceBonus = 0;
+			let difficultyModifier = 0;
 			if (getStance(actor) === "defensive") {
-				diceBonus = -1;
+				difficultyModifier -= 1;
 				label += ` ${game.i18n.format("USR.StanceTag", {
 					stance: game.i18n.localize("USR.StanceDefensive"),
 				})}`;
+			}
+
+			const bypassArmor = item.type === "melee" && options.bypassArmor === true;
+			if (bypassArmor) {
+				const targetActor = game.user.targets.first()?.actor ?? null;
+				difficultyModifier += getBypassPenalty(
+					item.system.quickness,
+					targetActor,
+				);
+				label += ` ${game.i18n.localize("USR.BypassArmorTag")}`;
 			}
 
 			return usrRoll({
@@ -83,7 +102,8 @@ export class usrItem extends Item {
 				spec,
 				flavor: label,
 				difficulty: 4, // Default to Normal
-				diceBonus,
+				difficultyModifier,
+				bypassArmor,
 			});
 		}
 

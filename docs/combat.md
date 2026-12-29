@@ -17,7 +17,7 @@ In this phase, all participants determine their plan for the round.
 
 Once actions are defined, participants roll for initiative.
 
-- **Rolling:** Click the d20 icon in the tracker to roll. Aggressive actions require higher rolls (Difficulty 6) to succeed, reflecting the risk of charging in.
+- **Rolling:** Click the d20 icon in the tracker to roll. Aggressive stances roll 6 dice (Routine), Neutral 4 dice (Normal), and Defensive 2 dice (Hard).
 - **Comparison:** The system automatically compares successes against targets. A combatant wins initiative if they have more successes than their target.
 
 ### Phase 3: Resolve Combat
@@ -44,29 +44,29 @@ In addition some extra actions can be performed by using position. A defensive a
 
 In the first phase the combatants choose their stance out of 3 possibilities. The chosen stance affects the initiative roll, defensive rolls and how difficult the character is to hit.
 
-### Argressive Stance
+### Aggressive Stance
 
-In aggressive stance the character prioritizes mobility and offensive actions over defense. Aggressive stance gives the character a higher initiative roll of 6 dice, but roll 2 dice for defence.
+In aggressive stance the character prioritizes mobility and offensive actions over defense. Aggressive stance gives the character a higher initiative roll of 6 dice, but rolls 2 dice for defense.
 
 ### Neutral Stance
 
-In neutral stance the character balances mobility and defense, with a standard initiative roll of 4 dice and a defence roll of 3 dice.
+In neutral stance the character balances mobility and defense, with a standard initiative roll of 4 dice and a defense roll of 3 dice.
 
 ### Defensive Stance
 
-In defensive stance the character focuses on defense. Defensive stance rolls 2 dice for initiative, but get a +2 position increase in the beginning of the turn. Defensive stance rolls 4 dice for defence. Defensive stance can perform defensive actions without paying position. Attacks from defensive stance always has a -1 modifier. (Attacks are rolled with 3 instead of 4 dice)
+In defensive stance the character focuses on defense. Defensive stance rolls 2 dice for initiative, and gets a +2 position increase (up to the maximum of 5) when entering Phase 2 (before initiative is rolled). Defensive stance rolls 4 dice for defense and can perform defensive actions without paying position. Attacks from defensive stance always have a -1 modifier (attacks are rolled with 3 instead of 4 dice).
 
 ## Position
 
 Combat uses a **Position Monitor** (Value 0 to 5, default 4).
 
-Postion can be gained by pre-buying a position boost in phase 1. The character may choose to use a success from the initiative roll to increase their position. If this action is taken, one of the initiavite successes will be used for the position increase. If the initiative roll fails, the position is not gained. If the used success reduces successes to 0, the position is gained, but the initiative counts as failed.
+Position can be gained by pre-buying a position boost in Phase 1. The character may choose to use a success from the initiative roll to increase their position. If this action is taken, one of the initiative successes will be used for the position increase. If the initiative roll fails, the position is not gained. If the used success reduces successes to 0, the position is gained, but the initiative counts as failed.
 
 Position can be used for different things in combat.
 
 ### Initiative boost
 
-By reducing position, the character can add on die to the initiative roll per position reduced.
+By reducing position, the character can add one die to the initiative roll per position reduced.
 
 ### Defensive actions
 
@@ -118,6 +118,8 @@ If the character is in aggressive stance, they can pay position to perform extra
 |    4     |        4         |     13     |     35      |    60     |      110       |
 |    5     |        4         |     15     |     45      |    75     |      130       |
 
+_Note: Weapons with Accuracy 6 or 7 use the same Normal Range distances as Accuracy 5._
+
 ### Aimed Range Table
 
 | Accuracy | Short (4D/Aim 1) | Medium (3D/Aim 2) | Long (2D/Aim 3) | V. Long (1D/Aim 4) |
@@ -131,14 +133,14 @@ If the character is in aggressive stance, they can pay position to perform extra
 |    6     |        80        |        150        |       300       |        700         |
 |    7     |       100        |        180        |       400       |        900         |
 
-## Weapons & Armour
+## Weapons & Armor
 
 ### Ranged Weapons
 
 - **Damage:** 1 to ~10. This is the amount of damage the weapon makes. The lethality is determined from the hit location.
-- **Penetration:** 0 to ~6. This value negates armour.
+- **Penetration:** 0 to ~6. This value negates armor.
 - **Lethality Modifier:** -4 to +2, usually 0. Can modify the weapon to be less or more lethal.
-- **Accuracy:** 1 to 7. Determines the accuracy and effective range of the weapon.
+- **Accuracy:** 0 to 7. Determines the accuracy and effective range of the weapon.
 - **Shots:** 1+ Determines how many shots the weapon can fire between reloads.
 - **Burst Value:** Optional numeric value for firearms representing the approximate number of rounds fired in a short burst. Allows the selection of Burst and Auto fire modes.
 
@@ -181,14 +183,47 @@ All non-deflected hits have their damage and lethality merged into a single fina
 
 - **Damage:** 1 to ~8. This is the amount of damage the weapon makes.
 - **Lethality:** Stun, Light, Moderate, Serious, Deadly. The lethality of the damage the weapon causes.
-- **Quickness:** 0 to ~6. Speed and nibleness of the weapon.
-- **Impact:** 0 to ~4. The force of the weapons impact.
-- **Defence Bonus:** 0 to 3. The bonus to defence when using this weapon.
+- **Quickness:** 0 to ~6. Speed and nimbleness of the weapon.
+- **Impact:** 0 to ~4. The force of the weapon's impact.
+- **Defense Bonus:** 0 to 3. The bonus to defense when using this weapon.
 - **Reach:** 0 to 3. How much extra reach the weapon gives the wielder.
 
-### Armour
+### Armor
 
-- **Cover:** 1 to 6. How much of the bodypart it covers.
-- **Impact:** 1 to ~5. How much impact protection the armour has.
-- **Deflect Die:** None, D4, D6 or D8. Determines the dice (2) used for deflecting damage.
+- **Cover:** 1 to 6. How much of the body part it covers.
+- **Impact:** 1 to ~5. How much impact protection the armor has.
+- **Deflect Die:** None, D2, D4, D6, or D8. Determines the dice (2) used for deflecting damage.
 - **Deflect Bonus:** 0 to ~8. The bonus to the deflect roll.
+
+### Resolving Armor
+
+Armor protects a hit whenever the rolled Hit Location's body area (**Head**, **Torso**, **Arms**, or **Legs**) is covered by equipped armor. If multiple pieces of equipped armor cover the same area, use the highest **Deflect Die**, highest **Deflect Bonus**, and highest **Impact** among them.
+
+#### Ranged Attacks vs. Armor
+
+1. Roll Armor Deflection: `2 × Deflect Die + Deflect Bonus` (or just `Deflect Bonus` if Deflect Die is `None`).
+2. Subtract the weapon's **Penetration**:
+   $$\text{Net Deflect} = \max(0, \text{Deflection} - \text{Penetration})$$
+3. Reduce incoming damage (`Weapon Damage + Successes`) by `Net Deflect` (minimum 0).
+
+#### Melee Attacks vs. Armor
+
+When a melee attack hits an armored location without bypassing the armor, resolve both **Deflection** and **Impact** and apply the single worse result for the target (so the defender only resists once):
+
+1. **Primary Damage vs. Deflection:**
+   - Roll Armor Deflection (`2 × Deflect Die + Deflect Bonus`).
+   - $$\text{Primary Damage} = \max(0, (\text{Weapon Damage} + \text{Net Successes}) - \text{Deflection})$$
+   - Uses the weapon's normal (hit-location-modified) **Lethality**.
+2. **Impact (Blunt Trauma Through Armor):**
+   - Even if Deflection stops the blow, concussive force can still injure the wearer through the armor:
+   - $$\text{Impact Damage} = \max(0, (\text{Weapon Impact} + \text{Net Successes}) - \text{Armor Impact})$$
+   - **Impact Lethality** is **Stun** if the weapon's lethality is Stun, or **Light** for weapons of Light lethality or higher.
+3. **Final Result:** If only one of Primary Damage or Impact Damage is greater than 0, apply it. If both are greater than 0, compare them using the Burst Fire lethality weights (`Damage × Weight`, where **Stun** = 1, **Light** = 2, **Moderate** = 3, **Serious** = 4, **Deadly** = 5) and apply the higher weighted result (on a tie, use the higher lethality).
+
+#### Bypassing Armor (Aiming for Gaps)
+
+Before rolling a melee attack, the attacker may declare an attempt to slip past the defender's armor:
+
+- **Attack Dice Penalty:** $\min(-1, \text{Weapon Quickness} - \text{Armor Cover})$, using the target's highest equipped Cover (or the Cover of the targeted area on a called shot). There is always at least a **-1** die penalty.
+- **Defense:** Resolved normally; the reduced attack dice pool naturally makes the attack easier to defend against.
+- **Effect on Hit:** A successful bypass completely ignores the target's armor—full Weapon Damage + Net Successes apply at full Lethality.

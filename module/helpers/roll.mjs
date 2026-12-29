@@ -158,10 +158,13 @@ export async function usrRoll(input) {
 		}
 	}
 
-	// Combine unified general modifier with mobility modifier if rolling mobility, and add custom modifier
+	// Combine unified general modifier with mobility modifier if rolling mobility, and add custom/difficulty modifiers
 	const customMod =
 		data.customModifier ?? data.actor?.getFlag("usr", "customModifier") ?? 0;
-	let totalPenalty = damageMod + customMod;
+	const difficultyModifier = Number.isFinite(data.difficultyModifier)
+		? data.difficultyModifier
+		: 0;
+	let totalPenalty = damageMod + customMod + difficultyModifier;
 	if (data.actor?.system?.encumbrance && data.trait === "mobility") {
 		totalPenalty += data.actor.system.encumbrance.mobility ?? 0;
 	}
@@ -221,8 +224,10 @@ export async function usrRoll(input) {
 			trait: data.trait,
 			spec: data.spec,
 			difficulty: originalDifficulty,
+			difficultyModifier,
 			diceBonus: data.diceBonus || 0,
 			customModifier: customMod,
+			bypassArmor: data.bypassArmor === true,
 			roundsFired,
 			skipDamage: data.skipDamage === true,
 			skill: data.skill,
@@ -383,6 +388,7 @@ export async function usrRoll(input) {
 						item,
 						result,
 						flavor,
+						{ bypassArmor: data.bypassArmor === true },
 					);
 				} else if (item.type === "melee" && game.combat?.active) {
 					ui.notifications.warn(game.i18n.localize("USR.NotifyNoTarget"));
@@ -457,9 +463,10 @@ export async function usrRoll(input) {
 						let finalDamage = 0;
 						let finalLethality = stunLabel;
 						let finalLethalityKey = "x";
+						let baseLocationArea = "none";
 
 						if (nonDeflectedHits.length > 0) {
-							const weightMap = { x: 1, l: 2, m: 3, s: 4, d: 5 };
+							const weightMap = usr.lethalityWeights;
 
 							// Calculate values for each non-deflected hit
 							nonDeflectedHits.forEach((h) => {
@@ -500,8 +507,10 @@ export async function usrRoll(input) {
 							finalDamage = Math.ceil(totalCalcValue / baseWeight);
 							finalLethality = baseHit.lethality;
 							finalLethalityKey = baseHit.lethalityKey;
+							baseLocationArea = baseHit.locationArea ?? "none";
 						}
 
+						const canApplyDamage = !!targetActor && finalDamage > 0;
 						const messageData = {
 							item: item.toObject ? item.toObject(false) : item,
 							fireModeLabel,
@@ -512,6 +521,9 @@ export async function usrRoll(input) {
 							finalLethalityKey,
 							isMiss: false,
 							targetName,
+							canApplyDamage,
+							hasTargetRedChip:
+								canApplyDamage && (targetActor.system.chips?.red ?? 0) > 0,
 						};
 
 						const content =
@@ -520,24 +532,37 @@ export async function usrRoll(input) {
 								messageData,
 							);
 
-						await ChatMessage.create(
-							{
-								content,
-								speaker: ChatMessage.getSpeaker({ actor: data.actor }),
-								flavor: game.i18n.format("USR.BurstFlavorDamage", {
-									name: foundry.utils.escapeHTML(item.name),
-									mode: fireModeLabel,
-								}),
-							},
-							messageModeOptions(),
-						);
+						const burstChatData = {
+							content,
+							speaker: ChatMessage.getSpeaker({ actor: data.actor }),
+							flavor: game.i18n.format("USR.BurstFlavorDamage", {
+								name: foundry.utils.escapeHTML(item.name),
+								mode: fireModeLabel,
+							}),
+						};
+						if (canApplyDamage) {
+							burstChatData.flags = {
+								usr: {
+									damageData: {
+										targetUuid: targetActor.uuid,
+										amount: finalDamage,
+										type: finalLethalityKey,
+										location: baseLocationArea,
+										applied: false,
+									},
+								},
+							};
+						}
+						await ChatMessage.create(burstChatData, messageModeOptions());
 					}
 				} else {
 					// Single shot / normal attack (roundsFired === 1)
 					if (result.successes > 0) {
 						const bonusDamage = result.successes;
 						const targetActor = game.user.targets.first()?.actor || null;
-						await rollDamage(data.actor, item, bonusDamage, targetActor);
+						await rollDamage(data.actor, item, bonusDamage, targetActor, false, {
+							bypassArmor: data.bypassArmor === true,
+						});
 					}
 				}
 			} catch (err) {
@@ -571,13 +596,15 @@ export async function rollDamage(
 	bonusDamage = 0,
 	targetActor = null,
 	skipMessage = false,
+	{ bypassArmor = false } = {},
 ) {
 	const roll = await new Roll("2d10").evaluate();
 	const total = roll.total;
 	let location = null;
 	let lethalityKey = "l";
+	const isMelee = item.type === "melee";
 
-	if (item.type === "melee") {
+	if (isMelee) {
 		location = usr.hitLocationMelee.find((l) => l.roll.includes(total));
 		const baseLethality = item.system.lethality; // stun, light, moderate, serious, deadly
 		const lethalityMap = {
@@ -605,8 +632,12 @@ export async function rollDamage(
 		lethalityKey = lethalityReverse[lethIndex];
 	}
 
+	const totalDamage = item.system.damage + bonusDamage;
+	let finalDamage = totalDamage;
 	let deflectResult = null;
-	if (targetActor && item.type === "ranged" && location) {
+	let impactResult = null;
+
+	if (targetActor && location && !bypassArmor && (isMelee || item.type === "ranged")) {
 		const coverageKey = location.area ?? null;
 
 		if (coverageKey) {
@@ -620,17 +651,22 @@ export async function rollDamage(
 			if (equippedArmors.length > 0) {
 				let maxDie = "none";
 				let maxBonus = 0;
+				let maxImpact = 0;
 
 				const dieWeight = usr.deflectDieWeights;
 
 				equippedArmors.forEach((armor) => {
 					const die = armor.system.deflectDie ?? "none";
 					const bonus = armor.system.deflectBonus ?? 0;
+					const impact = armor.system.impact ?? 0;
 					if (dieWeight[die] > dieWeight[maxDie]) {
 						maxDie = die;
 					}
 					if (bonus > maxBonus) {
 						maxBonus = bonus;
+					}
+					if (impact > maxImpact) {
+						maxImpact = impact;
 					}
 				});
 
@@ -642,10 +678,12 @@ export async function rollDamage(
 					rollFormula = `2${maxDie} (${rollVal}) + ${maxBonus}`;
 				} else if (maxBonus > 0) {
 					rollFormula = `${maxBonus}`;
+				} else {
+					rollFormula = "0";
 				}
 
 				const totalDeflect = rollVal + maxBonus;
-				const penetration = item.system.penetration ?? 0;
+				const penetration = isMelee ? 0 : (item.system.penetration ?? 0);
 				const netDeflect = Math.max(0, totalDeflect - penetration);
 
 				deflectResult = {
@@ -656,20 +694,62 @@ export async function rollDamage(
 					),
 					maxDie,
 					maxBonus,
+					maxImpact,
 					rollVal,
 					rollFormula,
 					totalDeflect,
 					penetration,
 					netDeflect,
 				};
+
+				const primaryDamage = Math.max(0, totalDamage - netDeflect);
+
+				if (isMelee) {
+					const weaponImpact = item.system.impact ?? 0;
+					const impactDamage = Math.max(
+						0,
+						weaponImpact + bonusDamage - maxImpact,
+					);
+					const impactLethalityKey =
+						item.system.lethality === "stun" ? "x" : "l";
+					const impactLethality = game.i18n.localize(
+						usr.wounds[impactLethalityKey]?.label ?? "USR.Unknown",
+					);
+
+					const weightMap = usr.lethalityWeights;
+					const primaryWeight = weightMap[lethalityKey] || 1;
+					const impactWeight = weightMap[impactLethalityKey] || 1;
+					const primaryWeighted = primaryDamage * primaryWeight;
+					const impactWeighted = impactDamage * impactWeight;
+
+					const useImpact =
+						impactDamage > 0 &&
+						(primaryDamage === 0 ||
+							impactWeighted > primaryWeighted ||
+							(impactWeighted === primaryWeighted &&
+								impactWeight > primaryWeight));
+
+					impactResult = {
+						weaponImpact,
+						bonusDamage,
+						armorImpact: maxImpact,
+						damage: impactDamage,
+						lethalityKey: impactLethalityKey,
+						lethality: impactLethality,
+						used: useImpact,
+					};
+
+					if (useImpact) {
+						finalDamage = impactDamage;
+						lethalityKey = impactLethalityKey;
+					} else {
+						finalDamage = primaryDamage;
+					}
+				} else {
+					finalDamage = primaryDamage;
+				}
 			}
 		}
-	}
-
-	const totalDamage = item.system.damage + bonusDamage;
-	let finalDamage = totalDamage;
-	if (deflectResult) {
-		finalDamage = Math.max(0, totalDamage - deflectResult.netDeflect);
 	}
 
 	const target = game.user.targets.first();
@@ -696,9 +776,13 @@ export async function rollDamage(
 		}
 	}
 
+	const canApplyDamage = !!targetActor && finalDamage > 0;
+	const locationArea = location?.area ?? "none";
+
 	const result = {
 		item: item.toObject ? item.toObject(false) : item,
 		location: game.i18n.localize(location?.label ?? "USR.Unknown"),
+		locationArea,
 		lethality: game.i18n.localize(usr.wounds[lethalityKey]?.label ?? "USR.Unknown"),
 		lethalityKey: lethalityKey,
 		damage: finalDamage,
@@ -708,7 +792,12 @@ export async function rollDamage(
 		dice: roll.dice[0].results.map((r) => r.result),
 		total: total,
 		deflectResult,
+		impactResult,
+		bypassArmor: bypassArmor && isMelee,
 		targetName,
+		canApplyDamage,
+		hasTargetRedChip:
+			canApplyDamage && (targetActor.system.chips?.red ?? 0) > 0,
 		formulaString,
 		formulaDetail,
 	};
@@ -730,6 +819,20 @@ export async function rollDamage(
 		}),
 	};
 
+	if (canApplyDamage) {
+		messageData.flags = {
+			usr: {
+				damageData: {
+					targetUuid: targetActor.uuid,
+					amount: finalDamage,
+					type: lethalityKey,
+					location: locationArea,
+					applied: false,
+				},
+			},
+		};
+	}
+
 	return ChatMessage.create(messageData, messageModeOptions());
 }
 
@@ -739,6 +842,7 @@ export async function createCombatInteraction(
 	item,
 	attackResult,
 	flavor,
+	{ bypassArmor = false } = {},
 ) {
 	const defenseWeapons = getDefenseWeapons(target);
 
@@ -773,6 +877,7 @@ export async function createCombatInteraction(
 		defenseSuccesses: 0,
 		netSuccesses: attackResult.successes,
 		defenseWeapons,
+		bypassArmor: !!bypassArmor,
 		resolved: attackResult.successes === 0,
 		roll: attackResult, // Include full roll result for dice display
 	};
@@ -840,6 +945,7 @@ async function awardUsage(actor, traitKey, specTitle, difficulty) {
 	if (!trait) return;
 
 	const traitMax = CONFIG.usr.traitMax || 7;
+	const specMax = CONFIG.usr.specMax || 3;
 	const increment = usageIncrement(difficulty);
 	let awarded = false;
 
@@ -847,7 +953,7 @@ async function awardUsage(actor, traitKey, specTitle, difficulty) {
 		const spec = trait.spec.find((s) => s.title === specTitle);
 		if (spec) {
 			const specValue = Number.isFinite(spec.value) ? spec.value : 0;
-			if (specValue < traitMax) {
+			if (specValue < specMax) {
 				spec.roll = (Number.isFinite(spec.roll) ? spec.roll : 0) + increment;
 				awarded = true;
 			}
@@ -892,7 +998,10 @@ export async function rollXp({ actor, trait: traitKey, spec: specTitle }) {
 	const target = specTitle
 		? trait.spec?.find((s) => s.title === specTitle)
 		: trait;
-	if (!target || target.value >= (CONFIG.usr.traitMax || 7)) return false;
+	const maxLevel = specTitle
+		? CONFIG.usr.specMax || 3
+		: CONFIG.usr.traitMax || 7;
+	if (!target || target.value >= maxLevel) return false;
 
 	// Pay with a free roll earned from usage, or with 1 XP.
 	const update = {};
@@ -1037,10 +1146,12 @@ export async function handleReroll(message, actor, rollData, chipType) {
 			trait: rollData.trait,
 			spec: rollData.spec,
 			difficulty: rollData.difficulty,
+			difficultyModifier: rollData.difficultyModifier ?? 0,
 			// Green: reroll with an extra die, but only one success counts.
 			diceBonus: (rollData.diceBonus ?? 0) + (isGreen ? 1 : 0),
 			maxSuccesses: isGreen ? 1 : undefined,
 			customModifier: rollData.customModifier ?? 0,
+			bypassArmor: rollData.bypassArmor === true,
 			roundsFired: rollData.roundsFired,
 			skipDamage: rollData.skipDamage === true,
 			awardUsage: false,

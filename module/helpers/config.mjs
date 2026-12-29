@@ -41,6 +41,14 @@ usr.lethalityTypes = {
 	deadly: "USR.LethalityDeadly",
 };
 
+usr.lethalityWeights = {
+	x: 1,
+	l: 2,
+	m: 3,
+	s: 4,
+	d: 5,
+};
+
 usr.deflectDice = {
 	none: "USR.None",
 	d2: "d2",
@@ -181,6 +189,7 @@ usr.bleedingLevels = {
 };
 
 usr.traitMax = 7;
+usr.specMax = 3;
 usr.weightUnit = "lbs";
 usr.weightFactor = 1;
 usr.traits = {
