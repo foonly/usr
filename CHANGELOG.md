@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.11.0 (2026-12-29)
+
+#### Features
+
+- combat: add melee armor rules, in-place defense, and direct damage apply (1dd126a)
+
 ## 1.10.0 (2026-12-16)
 
 #### Features
