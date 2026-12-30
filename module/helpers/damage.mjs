@@ -2,6 +2,7 @@ import { usr } from "./config.mjs";
 import { showRoll } from "./roll.mjs";
 import { messageModeOptions } from "./chat.mjs";
 import { getDialogValue } from "./dialog.mjs";
+import { breakCombatConcentration, getCombatant } from "./combat.mjs";
 
 const { DialogV2 } = foundry.applications.api;
 
@@ -386,6 +387,17 @@ async function setDamage(amount, type, actor) {
 	health[type] += amount;
 
 	await actor.update({ "system.health": health });
+
+	// Taking damage in combat breaks any active Aim or Reload progress.
+	if (game.combat?.active) {
+		const combatant = getCombatant(actor);
+		if (combatant) {
+			await breakCombatConcentration(combatant, {
+				breakAim: true,
+				breakReload: true,
+			});
+		}
+	}
 
 	const speaker = ChatMessage.getSpeaker({ actor });
 	const content = game.i18n.format("USR.DamageReceived", {

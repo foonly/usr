@@ -1,9 +1,10 @@
 // Import helper/utility classes and constants.
 import { usrRoll } from "../helpers/roll.mjs";
 import {
+	chooseCommittedStrike,
 	getBypassPenalty,
 	getDefenseDifficulty,
-	getStance,
+	isFullDefense,
 } from "../helpers/combat.mjs";
 import { messageModeOptions } from "../helpers/chat.mjs";
 
@@ -47,22 +48,29 @@ export class usrItem extends Item {
 
 	/**
 	 * Handle clickable rolls.
-	 * @param {object} [options={}]   Roll options (e.g. `{ rollType: "attack" | "defend" }`)
+	 * @param {object} [options={}]   Roll options (e.g. `{ rollType: "attack" | "committed" | "bypass" | "defend" }`)
 	 */
 	async roll(options = {}) {
 		const item = this;
 		const actor = this.actor;
 		if (!actor) return;
 
-		// Handle attack, bypass, and defend
+		// Handle attack, committed strike, bypass, and defend
 		if (
 			options.rollType === "attack" ||
+			options.rollType === "committed" ||
 			options.rollType === "bypass" ||
 			options.rollType === "defend"
 		) {
 			const { rollType, ...rest } = options;
 			if (rollType === "attack") return this.roll(rest);
 			if (rollType === "bypass") return this.roll({ ...rest, bypassArmor: true });
+			if (rollType === "committed") {
+				if (item.type !== "melee") return this.roll(rest);
+				const committedMode = await chooseCommittedStrike(actor);
+				if (!committedMode) return null;
+				return this.roll({ ...rest, committedMode });
+			}
 			return this.rollDefend(rest);
 		}
 
@@ -78,11 +86,13 @@ export class usrItem extends Item {
 			let label = `${foundry.utils.escapeHTML(item.name)} (${attackLabel})`;
 
 			let difficultyModifier = 0;
-			if (getStance(actor) === "defensive") {
-				difficultyModifier -= 1;
-				label += ` ${game.i18n.format("USR.StanceTag", {
-					stance: game.i18n.localize("USR.StanceDefensive"),
-				})}`;
+
+			const committedMode =
+				item.type === "melee" ? (options.committedMode ?? null) : null;
+			if (committedMode === "lethality") {
+				label += ` ${game.i18n.localize("USR.CommittedStrikeLethalityTag")}`;
+			} else if (committedMode === "damage") {
+				label += ` ${game.i18n.localize("USR.CommittedStrikeDamageTag")}`;
 			}
 
 			const bypassArmor = item.type === "melee" && options.bypassArmor === true;
@@ -104,6 +114,7 @@ export class usrItem extends Item {
 				difficulty: 4, // Default to Normal
 				difficultyModifier,
 				bypassArmor,
+				committedMode,
 			});
 		}
 
@@ -159,14 +170,11 @@ export class usrItem extends Item {
 		const spec = item.system.specialization || "";
 		let label = `${foundry.utils.escapeHTML(item.name)} (${game.i18n.localize("USR.Defend")})`;
 
-		const stance = getStance(actor);
-		let difficulty = getDefenseDifficulty(stance);
+		const fullDefense = options.fullDefense ?? isFullDefense(actor);
+		let difficulty = getDefenseDifficulty(fullDefense);
 
-		if (stance) {
-			const stanceLabel = game.i18n.localize(
-				`USR.Stance${stance.charAt(0).toUpperCase() + stance.slice(1)}`,
-			);
-			label += ` ${game.i18n.format("USR.StanceTag", { stance: stanceLabel })}`;
+		if (fullDefense) {
+			label += ` ${game.i18n.localize("USR.FullDefenseTag")}`;
 		}
 
 		// Add defense bonus of the weapon to the difficulty

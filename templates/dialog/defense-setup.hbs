@@ -2,35 +2,32 @@
     <div class="dialog-header">
         <p>{{{attackingText}}}</p>
         <p>{{localize "USR.DefenseAttackSuccesses"}}: <span class="success-count">{{attackSuccesses}}</span></p>
+        {{#if committedLabel}}
+        <p class="committed-notice">{{committedLabel}}</p>
+        {{/if}}
     </div>
 
     {{#if target.inCombat}}
     <section class="dialog-section">
-        <header class="section-header">{{localize "USR.ActionType"}}</header>
+        <header class="section-header">{{localize "USR.DefenseMode"}}</header>
+        {{#if target.fullDefense}}
+        <div class="full-defense-active-banner">
+            <i class="fa-solid fa-shield-halved"></i>
+            {{localize "USR.DefenseFullDefenseActive"}}
+        </div>
+        <input type="hidden" name="defenseMode" value="fullDefense">
+        {{else}}
         <div class="button-group action-type">
+            <label class="button-label {{#unless target.position}}disabled{{/unless}}">
+                <input type="radio" name="defenseMode" value="reactive" {{#unless target.position}}disabled{{else}}checked{{/unless}}>
+                <span>{{localize "USR.DefenseReactiveOption"}}</span>
+            </label>
             <label class="button-label {{#if target.acted}}disabled{{/if}}">
-                <input type="radio" name="actionType" value="main" {{#if target.acted}}disabled{{else}}checked{{/if}}>
-                <span>{{localize "USR.DefenseMainAction"}}</span>
-            </label>
-            <label class="button-label {{#unless target.position}}{{#unless (eq target.stance "defensive")}}disabled{{/unless}}{{/unless}}">
-                <input type="radio" name="actionType" value="extra" {{#if (or target.acted (eq target.stance "defensive"))}}checked{{/if}} {{#unless target.position}}{{#unless (eq target.stance "defensive")}}disabled{{/unless}}{{/unless}}>
-                <span>{{#if (eq target.stance "defensive")}}{{localize "USR.DefenseExtraAction"}}{{else}}{{localize "USR.DefenseExtraActionCost"}}{{/if}}</span>
+                <input type="radio" name="defenseMode" value="fullDefense" {{#if target.acted}}disabled{{else}}{{#unless target.position}}checked{{/unless}}{{/if}}>
+                <span>{{localize "USR.DefenseFullDefenseOption"}}</span>
             </label>
         </div>
-    </section>
-
-    <section class="dialog-section">
-        <header class="section-header">{{localize "USR.DefensePositionBoost"}}</header>
-        <div class="boost-options">
-            <div class="position-slider">
-                <input type="range" name="boostDice" class="boost-dice-slider" value="0" min="0" max="{{target.position}}" step="1">
-                <div class="slider-labels">
-                    <span>{{localize "USR.None"}}</span>
-                    <span class="boost-value">0</span>
-                    <span>{{localize "USR.DefenseBoostMax" max=target.position}}</span>
-                </div>
-            </div>
-        </div>
+        {{/if}}
     </section>
     {{/if}}
 

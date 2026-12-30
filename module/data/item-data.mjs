@@ -119,7 +119,12 @@ export class RangedData extends BaseItemData {
 			}),
 			shots: new fields.NumberField({ initial: 1, integer: true, min: 1 }),
 			magazine: new fields.NumberField({ initial: 0, integer: true, min: 0 }),
-			reload: new fields.NumberField({ initial: 1, integer: true, min: 1 }),
+			reload: new fields.NumberField({ initial: 1, integer: true, min: 0 }),
+			reloadAmount: new fields.NumberField({
+				initial: 0,
+				integer: true,
+				min: 0,
+			}),
 			ammo: new fields.NumberField({ initial: 1, integer: true, min: 0 }),
 			burst: new fields.NumberField({ initial: 0, integer: true, min: 0 }),
 			fireMode: new fields.StringField({

@@ -83,26 +83,22 @@
 	cursor: not-allowed;
 }
 
-.defense-dialog .position-slider {
-	padding: 0 10px;
-}
-
-.defense-dialog .boost-dice-slider {
-	width: 100%;
-	margin: 10px 0;
-}
-
-.defense-dialog .slider-labels {
-	display: flex;
-	justify-content: space-between;
-	font-size: 0.8em;
-	color: var(--usr-text-muted);
-}
-
-.defense-dialog .boost-value {
-	color: var(--usr-dialog-accent);
+.defense-dialog .committed-notice {
+	color: #e67e22;
 	font-weight: bold;
-	font-size: 1.2em;
+	font-size: 0.9em;
+}
+
+.defense-dialog .full-defense-active-banner {
+	text-align: center;
+	padding: 10px;
+	background: rgba(39, 174, 96, 0.15);
+	border: 1px solid rgba(46, 204, 113, 0.5);
+	border-radius: 4px;
+	color: #2ecc71;
+	font-weight: bold;
+	text-transform: uppercase;
+	font-size: 0.85em;
 }
 
 .defense-dialog .select-wrapper select {

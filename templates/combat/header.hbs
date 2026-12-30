@@ -37,14 +37,14 @@
 
         {{!-- Bulk Rolls --}}
         <div class="control-buttons left flexrow">
-            {{#if (and user.isGM (eq phase 2))}}
+            {{#if (and user.isGM combat.round)}}
             <button type="button" class="inline-control combat-control icon fa-solid fa-dice" data-action="rollAll"
                     {{#unless combat.turns.length}}disabled{{/unless}} data-tooltip="USR.RollInitiativeAll"
                     aria-label="{{ localize "USR.RollInitiativeAll" }}"></button>
             {{/if}}
         </div>
 
-        {{!-- Combat Status & Phase --}}
+        {{!-- Combat Round --}}
         <div class="encounter-title flexcol">
             <strong>
                 {{#if combat.round}}
@@ -53,9 +53,6 @@
                 {{ localize "COMBAT.NotStarted" }}
                 {{/if}}
             </strong>
-            {{#if (and hasCombat combat.round)}}
-            <span class="phase-indicator">{{ localize "USR.PhaseIndicator" phase=phase name=phaseName }}</span>
-            {{/if}}
         </div>
 
         {{!-- Combat Controls --}}

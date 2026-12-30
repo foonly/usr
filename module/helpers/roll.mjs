@@ -1,5 +1,14 @@
 import { usr } from "./config.mjs";
-import { getCombatant, getDefenseWeapons } from "./combat.mjs";
+import {
+	breakCombatConcentration,
+	buildBreakConcentrationUpdates,
+	getAimState,
+	getCombatant,
+	getCombatantPosition,
+	getCurrentTargetRef,
+	getDefenseWeapons,
+	isFullDefense,
+} from "./combat.mjs";
 import { messageModeOptions } from "./chat.mjs";
 
 /**
@@ -113,10 +122,80 @@ export async function usrRoll(input) {
 		return { roll: null, result };
 	}
 
-	// Ammo is only checked and spent once the roll will actually happen
+	// Ammo & Aim checks only run once the roll will actually happen
 	// (not for a missing trait or an incapacitated automatic fail).
 	// Rerolls reuse the rounds fired by the original attack and don't spend ammo again.
-	if (Number.isFinite(data.roundsFired)) {
+	const isReroll = Number.isFinite(data.roundsFired);
+	const aimRequired =
+		Number.isFinite(data.aimRequired) && data.aimRequired > 0
+			? data.aimRequired
+			: 0;
+	let extraDifficultyModifier = 0;
+	const extraFlavorTags = [];
+	let aimContext = null;
+
+	if (
+		!isReroll &&
+		data.item &&
+		data.item.type === "ranged" &&
+		data.skipDamage !== true
+	) {
+		const attackerCombatant = game.combat?.active
+			? getCombatant(data.actor)
+			: null;
+
+		if (aimRequired > 0 && attackerCombatant) {
+			const aimState = getAimState(attackerCombatant);
+			const targetRef = getCurrentTargetRef();
+			const sameTarget =
+				!aimState.targetUuid ||
+				!targetRef.uuid ||
+				aimState.targetUuid === targetRef.uuid;
+			const effectiveAim = sameTarget ? aimState.successes : 0;
+			const plannedFireMode = data.item.system.fireMode ?? "single";
+
+			if (effectiveAim < aimRequired) {
+				if (plannedFireMode === "auto") {
+					const missingAim = aimRequired - effectiveAim;
+					extraDifficultyModifier -= missingAim;
+					extraFlavorTags.push(
+						game.i18n.format("USR.WalkingFireTag", {
+							penalty: -missingAim,
+						}),
+					);
+				} else {
+					ui.notifications.warn(
+						game.i18n.format("USR.NotifyNotEnoughAim", {
+							required: aimRequired,
+							current: effectiveAim,
+						}),
+					);
+					return { roll: null, result: null };
+				}
+			}
+
+			aimContext = {
+				combatant: attackerCombatant,
+				aimState,
+				targetRef,
+				sameTarget,
+				effectiveAim,
+			};
+		}
+
+		// Target in Full Defense imposes -1D on incoming ranged attacks.
+		const rangedTargetActor = game.user.targets.first()?.actor ?? null;
+		if (
+			rangedTargetActor &&
+			game.combat?.active &&
+			isFullDefense(rangedTargetActor)
+		) {
+			extraDifficultyModifier -= 1;
+			extraFlavorTags.push(game.i18n.localize("USR.TargetFullDefenseTag"));
+		}
+	}
+
+	if (isReroll) {
 		roundsFired = data.roundsFired;
 		fireMode = data.item?.system?.fireMode ?? "single";
 	}
@@ -141,29 +220,49 @@ export async function usrRoll(input) {
 			}
 		}
 
-		const magazine = data.item.system.magazine ?? 0;
-		if (magazine <= 0) {
-			ui.notifications.error(game.i18n.localize("USR.NotifyAmmoEmpty"));
-			// Play custom metallic click sound for empty chamber
-			game.audio.play("systems/usr/assets/sounds/gun_click.wav", {
-				volume: 0.8,
-			});
-			return { roll: null, result: null };
-		}
+		const noReload = (data.item.system.reload ?? 1) === 0;
+		if (noReload) {
+			const ammo = data.item.system.ammo ?? 0;
+			if (ammo <= 0) {
+				ui.notifications.error(game.i18n.localize("USR.NotifyNoAmmo"));
+				game.audio.play("systems/usr/assets/sounds/gun_click.wav", {
+					volume: 0.8,
+				});
+				return { roll: null, result: null };
+			}
+			roundsFired = Math.min(roundsFired, ammo);
+			if (typeof data.item.update === "function") {
+				await data.item.update({ "system.ammo": ammo - roundsFired });
+			}
+		} else {
+			const magazine = data.item.system.magazine ?? 0;
+			if (magazine <= 0) {
+				ui.notifications.error(game.i18n.localize("USR.NotifyAmmoEmpty"));
+				// Play custom metallic click sound for empty chamber
+				game.audio.play("systems/usr/assets/sounds/gun_click.wav", {
+					volume: 0.8,
+				});
+				return { roll: null, result: null };
+			}
 
-		roundsFired = Math.min(roundsFired, magazine);
+			roundsFired = Math.min(roundsFired, magazine);
 
-		if (typeof data.item.update === "function") {
-			await data.item.update({ "system.magazine": magazine - roundsFired });
+			if (typeof data.item.update === "function") {
+				await data.item.update({ "system.magazine": magazine - roundsFired });
+			}
 		}
+	}
+
+	if (extraFlavorTags.length > 0) {
+		data.flavor = `${data.flavor || ""} ${extraFlavorTags.join(" ")}`.trim();
 	}
 
 	// Combine unified general modifier with mobility modifier if rolling mobility, and add custom/difficulty modifiers
 	const customMod =
 		data.customModifier ?? data.actor?.getFlag("usr", "customModifier") ?? 0;
-	const difficultyModifier = Number.isFinite(data.difficultyModifier)
-		? data.difficultyModifier
-		: 0;
+	const difficultyModifier =
+		(Number.isFinite(data.difficultyModifier) ? data.difficultyModifier : 0) +
+		extraDifficultyModifier;
 	let totalPenalty = damageMod + customMod + difficultyModifier;
 	if (data.actor?.system?.encumbrance && data.trait === "mobility") {
 		totalPenalty += data.actor.system.encumbrance.mobility ?? 0;
@@ -228,6 +327,7 @@ export async function usrRoll(input) {
 			diceBonus: data.diceBonus || 0,
 			customModifier: customMod,
 			bypassArmor: data.bypassArmor === true,
+			committedMode: data.committedMode ?? null,
 			roundsFired,
 			skipDamage: data.skipDamage === true,
 			skill: data.skill,
@@ -388,7 +488,10 @@ export async function usrRoll(input) {
 						item,
 						result,
 						flavor,
-						{ bypassArmor: data.bypassArmor === true },
+						{
+							bypassArmor: data.bypassArmor === true,
+							committedMode: data.committedMode ?? null,
+						},
 					);
 				} else if (item.type === "melee" && game.combat?.active) {
 					ui.notifications.warn(game.i18n.localize("USR.NotifyNoTarget"));
@@ -562,11 +665,51 @@ export async function usrRoll(input) {
 						const targetActor = game.user.targets.first()?.actor || null;
 						await rollDamage(data.actor, item, bonusDamage, targetActor, false, {
 							bypassArmor: data.bypassArmor === true,
+							committedMode: data.committedMode ?? null,
 						});
 					}
 				}
 			} catch (err) {
 				console.error("USR | Damage roll failed:", err);
+			}
+		}
+	}
+
+	// Update Aim carryover or break Aim/Reload concentration after an initial attack roll
+	if (
+		!isReroll &&
+		data.actor &&
+		data.item &&
+		data.skipDamage !== true &&
+		game.combat?.active
+	) {
+		if (aimContext) {
+			const carryover = Math.max(0, aimContext.effectiveAim - aimRequired);
+			const nextAim = 1 + carryover;
+			const targetUuid =
+				aimContext.targetRef.uuid ??
+				(aimContext.sameTarget ? aimContext.aimState.targetUuid : null);
+			const targetName =
+				aimContext.targetRef.name ||
+				(aimContext.sameTarget ? aimContext.aimState.targetName : "");
+			await aimContext.combatant.update({
+				"flags.usr.aim": {
+					successes: nextAim,
+					targetUuid,
+					targetName,
+				},
+				...buildBreakConcentrationUpdates(aimContext.combatant, {
+					breakAim: false,
+					breakReload: true,
+				}),
+			});
+		} else {
+			const attackerCombatant = getCombatant(data.actor);
+			if (attackerCombatant) {
+				await breakCombatConcentration(attackerCombatant, {
+					breakAim: true,
+					breakReload: true,
+				});
 			}
 		}
 	}
@@ -596,13 +739,14 @@ export async function rollDamage(
 	bonusDamage = 0,
 	targetActor = null,
 	skipMessage = false,
-	{ bypassArmor = false } = {},
+	{ bypassArmor = false, committedMode = null } = {},
 ) {
 	const roll = await new Roll("2d10").evaluate();
 	const total = roll.total;
 	let location = null;
 	let lethalityKey = "l";
 	const isMelee = item.type === "melee";
+	const effectiveCommitted = isMelee ? committedMode : null;
 
 	if (isMelee) {
 		location = usr.hitLocationMelee.find((l) => l.roll.includes(total));
@@ -618,6 +762,7 @@ export async function rollDamage(
 
 		let lethIndex = lethalityMap[baseLethality] ?? 1;
 		if (location) lethIndex += location.lethality;
+		if (effectiveCommitted === "lethality") lethIndex += 1;
 		lethIndex = Math.clamp(lethIndex, 0, 4);
 		lethalityKey = lethalityReverse[lethIndex];
 	} else {
@@ -632,7 +777,10 @@ export async function rollDamage(
 		lethalityKey = lethalityReverse[lethIndex];
 	}
 
-	const totalDamage = item.system.damage + bonusDamage;
+	const committedDamageBonus = effectiveCommitted === "damage" ? 2 : 0;
+	const committedImpactBonus = effectiveCommitted === "damage" ? 1 : 0;
+	const effectiveBaseDamage = item.system.damage + committedDamageBonus;
+	const totalDamage = effectiveBaseDamage + bonusDamage;
 	let finalDamage = totalDamage;
 	let deflectResult = null;
 	let impactResult = null;
@@ -705,7 +853,8 @@ export async function rollDamage(
 				const primaryDamage = Math.max(0, totalDamage - netDeflect);
 
 				if (isMelee) {
-					const weaponImpact = item.system.impact ?? 0;
+					const weaponImpact =
+						(item.system.impact ?? 0) + committedImpactBonus;
 					const impactDamage = Math.max(
 						0,
 						weaponImpact + bonusDamage - maxImpact,
@@ -779,6 +928,13 @@ export async function rollDamage(
 	const canApplyDamage = !!targetActor && finalDamage > 0;
 	const locationArea = location?.area ?? "none";
 
+	const committedLabel =
+		effectiveCommitted === "lethality"
+			? game.i18n.localize("USR.CommittedStrikeLethality")
+			: effectiveCommitted === "damage"
+				? game.i18n.localize("USR.CommittedStrikeDamage")
+				: "";
+
 	const result = {
 		item: item.toObject ? item.toObject(false) : item,
 		location: game.i18n.localize(location?.label ?? "USR.Unknown"),
@@ -786,7 +942,7 @@ export async function rollDamage(
 		lethality: game.i18n.localize(usr.wounds[lethalityKey]?.label ?? "USR.Unknown"),
 		lethalityKey: lethalityKey,
 		damage: finalDamage,
-		baseDamage: item.system.damage,
+		baseDamage: effectiveBaseDamage,
 		bonusDamage: bonusDamage,
 		totalDamage: totalDamage,
 		dice: roll.dice[0].results.map((r) => r.result),
@@ -794,6 +950,8 @@ export async function rollDamage(
 		deflectResult,
 		impactResult,
 		bypassArmor: bypassArmor && isMelee,
+		committedMode: effectiveCommitted,
+		committedLabel,
 		targetName,
 		canApplyDamage,
 		hasTargetRedChip:
@@ -842,12 +1000,18 @@ export async function createCombatInteraction(
 	item,
 	attackResult,
 	flavor,
-	{ bypassArmor = false } = {},
+	{ bypassArmor = false, committedMode = null } = {},
 ) {
 	const defenseWeapons = getDefenseWeapons(target);
 
 	const combatant = getCombatant(target);
 	const inCombat = !!game.combat?.active && !!combatant;
+	const committedLabel =
+		committedMode === "lethality"
+			? game.i18n.localize("USR.CommittedStrikeLethalityTag")
+			: committedMode === "damage"
+				? game.i18n.localize("USR.CommittedStrikeDamageTag")
+				: "";
 
 	const data = {
 		attacker: {
@@ -862,9 +1026,9 @@ export async function createCombatInteraction(
 			name: target.name,
 			img: target.img,
 			inCombat,
-			position: combatant?.getFlag("usr", "position") ?? 4,
-			acted: combatant?.getFlag("usr", "action.acted") ?? false,
-			stance: combatant?.getFlag("usr", "action.stance") ?? "neutral",
+			position: getCombatantPosition(combatant),
+			acted: combatant?.getFlag("usr", "acted") === true,
+			fullDefense: combatant?.getFlag("usr", "fullDefense") === true,
 		},
 		item: {
 			id: item.id || item._id,
@@ -878,6 +1042,8 @@ export async function createCombatInteraction(
 		netSuccesses: attackResult.successes,
 		defenseWeapons,
 		bypassArmor: !!bypassArmor,
+		committedMode: committedMode ?? null,
+		committedLabel,
 		resolved: attackResult.successes === 0,
 		roll: attackResult, // Include full roll result for dice display
 	};
@@ -1152,6 +1318,7 @@ export async function handleReroll(message, actor, rollData, chipType) {
 			maxSuccesses: isGreen ? 1 : undefined,
 			customModifier: rollData.customModifier ?? 0,
 			bypassArmor: rollData.bypassArmor === true,
+			committedMode: rollData.committedMode ?? null,
 			roundsFired: rollData.roundsFired,
 			skipDamage: rollData.skipDamage === true,
 			awardUsage: false,

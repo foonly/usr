@@ -2,83 +2,55 @@
 
 ## Combat Rounds
 
-When engaged in close combat, either melee or ranged, the GM may choose to switch to turn based combat. Turn based combat in USR is organized into three distinct phases per round. In FoundryvTT the GM manages these phases using the Combat Tracker.
+When engaged in combat, either melee or ranged, the GM may switch to turn-based combat. Combat in USR runs in a **single phase per round**, built around the **Position Monitor** (0–5).
 
-### Phase 1: Define Actions
+### Round Flow
 
-In this phase, all participants determine their plan for the round.
+1. **Roll Initiative:** At the start of each round, every combatant rolls their **Initiative** trait using a number of dice equal to their **current Position** (0–5 dice). A combatant at Position **0** rolls no dice and scores **0** successes.
+2. **Turn Order:** Combatants act from highest to lowest Initiative successes. Ties are broken first by **current Position** (higher acts first), and then by the character's **Initiative trait value**.
+3. **Take Turns:** On their turn, each combatant gets normal movement and **one Main Action**, plus any **Position** spends they can afford.
+4. **End of Round:** Once all combatants have acted, advance to the next round. `Acted` and `Full Defense` reset, and everyone re-rolls Initiative using their updated Position. `Position`, `Aim`, and `Reload` progress carry over between rounds unless broken.
 
-- **Stance Selection:** Choose between Aggressive, Neutral, or Defensive.
-- **Targeting:** Select a target combatant from the list or enter a custom target.
-- **Movement:** Specify movement speed (None, Slow, or Fast).
-- **Stance Effects:** Aggressive stances allow Fast movement and easier initiative (Difficulty 6), while Neutral stances limit movement to Slow and have standard initiative (Difficulty 4). Defensive stances focus on protection and roll a harder (Difficulty 2) initiative.
+In Foundry VTT, the GM uses the **Roll All** button at the start of each round to roll and sort everyone automatically, then steps through turns using standard Next Turn / Next Round controls. Activating a combatant's turn pans to and selects their token, and marks the previous combatant as acted.
 
-### Phase 2: Resolve Initiative
+## Combat Actions
 
-Once actions are defined, participants roll for initiative.
+Each combatant has **one Main Action** per round, alongside normal movement:
 
-- **Rolling:** Click the d20 icon in the tracker to roll. Aggressive stances roll 6 dice (Routine), Neutral 4 dice (Normal), and Defensive 2 dice (Hard).
-- **Comparison:** The system automatically compares successes against targets. A combatant wins initiative if they have more successes than their target.
-
-### Phase 3: Resolve Combat
-
-The GM decides the final order of execution based on the results from Phase 2.
-
-- **Activating Combatants:** The GM clicks the "Play" icon next to a combatant to start their turn.
-- **Automation:** Activating a combatant automatically:
-  - Sets them as the active turn in Foundry.
-  - Pans the map to their token and selects it.
-  - Automatically targets their chosen opponent in the Foundry interface.
-  - Marks the _previous_ active combatant as "Acted" (indicated by a checkmark).
-- **Acted State:** Combatants can be manually toggled as "Acted" using the checkmark icon.
-
-Once all combatants have acted, the GM advances to the next round, which resets the tracker for Phase 1.
-
-## Combat actions
-
-Each combatant has one main action that they can perform each round. This can be an attack or a defensive action, or even something not directly related to the combat, like reloading a weapon, unlocking a door or something similar.
-
-In addition some extra actions can be performed by using position. A defensive action can always be performed by paying a point of position. Special rules may allow other actions as well.
-
-## Stances
-
-In the first phase the combatants choose their stance out of 3 possibilities. The chosen stance affects the initiative roll, defensive rolls and how difficult the character is to hit.
-
-### Aggressive Stance
-
-In aggressive stance the character prioritizes mobility and offensive actions over defense. Aggressive stance gives the character a higher initiative roll of 6 dice, but rolls 2 dice for defense.
-
-### Neutral Stance
-
-In neutral stance the character balances mobility and defense, with a standard initiative roll of 4 dice and a defense roll of 3 dice.
-
-### Defensive Stance
-
-In defensive stance the character focuses on defense. Defensive stance rolls 2 dice for initiative, and gets a +2 position increase (up to the maximum of 5) when entering Phase 2 (before initiative is rolled). Defensive stance rolls 4 dice for defense and can perform defensive actions without paying position. Attacks from defensive stance always have a -1 modifier (attacks are rolled with 3 instead of 4 dice).
+- **Attack:** Make a melee or ranged attack.
+- **Full Defense:** Focus entirely on avoiding harm until the end of the round. All melee defenses for the rest of the round cost **0 Position** and roll **4D** (+ Weapon Defense Bonus) instead of 3D, and incoming ranged attacks against you suffer a **-1D** penalty. Full Defense may be taken on your turn, or declared **reactively** before your turn when attacked in melee (consuming your Main Action for the round).
+- **Regain Position:** Catch your breath, reset your footing, or re-establish sightlines to recover **+3 Position** (up to the maximum of 5).
+- **Aim:** Line up a ranged weapon on a target (see _Aiming_).
+- **Reload:** Advance reloading a ranged weapon by 1 step (see _Reloading_).
+- **Other:** Perform a non-combat task such as first aid, sprinting/dashing, unlocking a door, or interacting with an object.
 
 ## Position
 
-Combat uses a **Position Monitor** (Value 0 to 5, default 4).
+Combat uses a **Position Monitor** (Value **0 to 5**, default **4**). Position does **not** regenerate passively; it only goes down as you spend it (or suffer trauma) unless you actively manage it via **Regain Position** or a **Black Fate Chip** (which maxes Position to 5).
 
-Position can be gained by pre-buying a position boost in Phase 1. The character may choose to use a success from the initiative roll to increase their position. If this action is taken, one of the initiative successes will be used for the position increase. If the initiative roll fails, the position is not gained. If the used success reduces successes to 0, the position is gained, but the initiative counts as failed.
+Position determines your **Initiative dice pool** each round and can be spent on the following actions:
 
-Position can be used for different things in combat.
+### 1 Position
 
-### Initiative boost
+- **Reactive Defense (Off-Turn):** Perform a melee defense (base **3D** + Weapon Defense Bonus) without using your Main Action, or after you have already acted this round. Defending in melee breaks any active Aim or Reload progress.
+- **Tactical Sprint:** Move at **Fast** speed on your turn without spending your Main Action. Sprinting breaks any active Aim or Reload progress.
 
-By reducing position, the character can add one die to the initiative roll per position reduced.
+### 2 Position
 
-### Defensive actions
+- **Committed Strike (Melee Only):** Commit fully to a melee attack on your turn. Allows **Fast** movement (a charge) and lets the attacker choose one bonus for that attack:
+  - **+1 Lethality** (e.g., Light → Moderate → Serious), **or**
+  - **+2 Damage and +1 Impact**.
+- **Snap-Aim (Ranged):** Immediately gain **+2 Aim successes** on your turn without spending a Main Action (see _Aiming_).
+- **Quick Reload (Ranged):** Immediately gain **+1 Reload step** on your turn without spending a Main Action (see _Reloading_).
 
-Position can be reduced to perform extra defensive actions. So as long as the character has position, they can perform defensive actions. Defensive actions can also be boosted by paying one position per extra die.
+### 3 Position
 
-### Attacks
-
-If the character is in aggressive stance, they can pay position to perform extra attacks. A character can't attack the same target twice in one round, but if previous attack rolls against a target have failed (a failed roll, not a defended against attack), that target can be attacked.
+- **Extra Attack:** Make an additional attack on your turn (melee, or ranged if the weapon still has ammunition in the magazine). A character cannot attack the same target twice in one round unless a previous attack roll against that target **failed** (a missed roll, not a defended attack).
 
 ## Defense
 
-- **Melee Defense:** Stance/Skill Dice + Weapon Defense Rating.
+- **Melee Defense:** Base **3D (Tricky)** + Weapon Defense Bonus (unarmed defense is **-1**, i.e., 2D).
+- **Full Defense:** Increases base Melee Defense to **4D (Normal)** + Weapon Defense Bonus, makes all melee defenses cost **0 Position** for the rest of the round, and imposes **-1D** on incoming ranged attacks for the rest of the round.
 
 ### Melee Hitlocation Table (2D10)
 
@@ -96,7 +68,7 @@ If the character is in aggressive stance, they can pay position to perform extra
 ### Ranged Hitlocation Table (2D10)
 
 | Roll  | Location | Lethality |
-| :---: | :------: | :-------: |
+| :---: | :------- | :-------: |
 |   2   |  Head A  |  Deadly   |
 |   3   |  Head B  |  Serious  |
 |  4-6  |  Arms A  | Moderate  |
@@ -106,6 +78,18 @@ If the character is in aggressive stance, they can pay position to perform extra
 | 13-14 | Torso C  | Moderate  |
 | 15-18 |  Legs B  | Moderate  |
 | 19-20 |  Legs A  |  Serious  |
+
+## Aiming & Range
+
+### Aiming
+
+To fire using the **Aimed Range Table**, a combatant must accumulate enough **Aim successes** for the desired range band (**Short: 1**, **Medium: 2**, **Long: 3**, **Very Long: 4**).
+
+- **Aim Action (Main Action):** Roll **Ranged** (Normal difficulty, 4D, using the weapon's specialization if applicable) against a target. Add the rolled successes to your current Aim pool against that target.
+- **Snap-Aim (2 Position):** Immediately gain **+2 Aim successes** on your turn.
+- **Carryover & Follow-Up Shots:** When you fire an aimed shot, subtract the range band's Aim requirement (`1 / 2 / 3 / 4`). As long as your aim is not broken, your remaining Aim for follow-up shots on the same target becomes **1 + carryover** (1 free Aim for staying on target, plus any unused excess Aim).
+- **Fire Modes & Walking Fire:** Aiming applies to **Single Shot**, **Burst Fire**, and **Auto Fire**. In **Auto Fire**, you may fire at an Aimed range band before accumulating all required Aim successes by taking a **-1D penalty per missing Aim success**, simulating walking the fire onto the target.
+- **Breaking Aim:** Aim is immediately lost if you change target, move fast / sprint, defend in melee, take damage, reload, or fire an unaimed shot.
 
 ### Normal Range Table
 
@@ -133,6 +117,16 @@ _Note: Weapons with Accuracy 6 or 7 use the same Normal Range distances as Accur
 |    6     |        80        |        150        |       300       |        700         |
 |    7     |       100        |        180        |       400       |        900         |
 
+## Reloading
+
+Each ranged weapon has a **Reload** rating (number of actions required to complete a reload) and an optional **Rounds per Reload** value:
+
+- **Reload `0` (Bows, Thrown Weapons):** No separate reload action is required; attacks draw ammunition directly from the character's carried **Ammo** pool.
+- **Magazine / Whole Reload (Default):** Spending a **Main Action** to Reload advances reload progress by **1 step**. Once progress reaches the weapon's **Reload** rating, the magazine is refilled to capacity (from carried **Ammo**).
+- **Loose Rounds (Revolvers, Tube Shotguns, etc.):** If a weapon specifies **Rounds per Reload** (`1+`), completing the weapon's reload steps loads that many rounds directly into the magazine (up to capacity), allowing the wielder to fire partially loaded.
+- **Quick Reload (2 Position):** Gain **+1 Reload step** on your turn without spending a Main Action (allowing a `Reload 1` weapon to reload and fire in the same turn, or advancing a slower reload by two steps in one turn).
+- **Interrupted Reload:** Defending in melee, sprinting, taking damage, attacking, or switching actions interrupts an incomplete reload and resets reload progress to **0**.
+
 ## Weapons & Armor
 
 ### Ranged Weapons
@@ -142,6 +136,8 @@ _Note: Weapons with Accuracy 6 or 7 use the same Normal Range distances as Accur
 - **Lethality Modifier:** -4 to +2, usually 0. Can modify the weapon to be less or more lethal.
 - **Accuracy:** 0 to 7. Determines the accuracy and effective range of the weapon.
 - **Shots:** 1+ Determines how many shots the weapon can fire between reloads.
+- **Reload:** 0+ Number of reload actions required to reload the weapon (`0` means no separate reload action is needed).
+- **Rounds per Reload:** Optional (`0` = refill entire magazine; `1+` = loose rounds loaded per completed reload).
 - **Burst Value:** Optional numeric value for firearms representing the approximate number of rounds fired in a short burst. Allows the selection of Burst and Auto fire modes.
 
 ### Burst Fire and Auto Fire

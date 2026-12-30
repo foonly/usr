@@ -1,4 +1,5 @@
 import { usr } from "./config.mjs";
+import { getCombatant, MAX_POSITION } from "./combat.mjs";
 
 const { DialogV2 } = foundry.applications.api;
 
@@ -95,6 +96,12 @@ export async function useChip(data) {
 	if (newChips[data.type] > 0) {
 		newChips[data.type]--;
 		await data.actor.update({ "system.chips": newChips });
+		if (data.type === "black" && game.combat?.active) {
+			const combatant = getCombatant(data.actor);
+			if (combatant) {
+				await combatant.update({ "flags.usr.position": MAX_POSITION });
+			}
+		}
 		return data.type;
 	}
 }

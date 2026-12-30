@@ -1,12 +1,13 @@
 <nav class="combat-controls" data-tooltip-direction="UP">
-	{{~#if hasCombat~}} {{!-- GM Controls --}} {{#if user.isGM}} {{#if
-	combat.round}}
+	{{~#if hasCombat~}}
+	{{#if user.isGM}}
+	{{#if combat.round}}
 	<button
 		type="button"
 		class="inline-control combat-control icon fa-solid fa-backward-step"
-		data-action="previousPhase"
-		data-tooltip="{{ifThen (eq phase 3) 'COMBAT.TurnPrev' 'USR.PhasePrev'}}"
-		aria-label="{{ localize (ifThen (eq phase 3) 'COMBAT.TurnPrev' 'USR.PhasePrev') }}"
+		data-action="previousTurn"
+		data-tooltip="COMBAT.TurnPrev"
+		aria-label="{{ localize 'COMBAT.TurnPrev' }}"
 	></button>
 
 	<button
@@ -21,9 +22,9 @@
 	<button
 		type="button"
 		class="inline-control combat-control icon fa-solid fa-forward-step"
-		data-action="nextPhase"
-		data-tooltip="{{ifThen (eq phase 3) 'COMBAT.TurnNext' 'USR.PhaseNext'}}"
-		aria-label="{{ localize (ifThen (eq phase 3) 'COMBAT.TurnNext' 'USR.PhaseNext') }}"
+		data-action="nextTurn"
+		data-tooltip="COMBAT.TurnNext"
+		aria-label="{{ localize 'COMBAT.TurnNext' }}"
 	></button>
 	{{else}}
 	<button
@@ -34,6 +35,7 @@
 		<i class="fa-solid fa-swords" inert></i>
 		<span>{{ localize "COMBAT.Begin" }}</span>
 	</button>
-	{{/if}} {{!-- Active Player Controls (If needed, currently Phase 1 handles
-	actions via buttons in rows) --}} {{/if}} {{/if}}
+	{{/if}}
+	{{/if}}
+	{{/if}}
 </nav>

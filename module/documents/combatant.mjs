@@ -1,7 +1,12 @@
 import { usrRoll } from "../helpers/roll.mjs";
+import {
+	DEFAULT_POSITION,
+	getCombatantPosition,
+} from "../helpers/combat.mjs";
+import { messageModeOptions } from "../helpers/chat.mjs";
 
 /**
- * Extend the base Combatant document to handle USR-specific initiative.
+ * Extend the base Combatant document to handle USR Position-driven initiative.
  * @extends {Combatant}
  */
 export class usrCombatant extends Combatant {
@@ -9,7 +14,11 @@ export class usrCombatant extends Combatant {
 	async _preCreate(data, options, user) {
 		const allowed = await super._preCreate(data, options, user);
 		if (allowed === false) return false;
-		this.updateSource({ "flags.usr.position": 4 });
+		this.updateSource({
+			"flags.usr.position": DEFAULT_POSITION,
+			"flags.usr.acted": false,
+			"flags.usr.fullDefense": false,
+		});
 	}
 
 	/** @inheritdoc */
@@ -17,14 +26,7 @@ export class usrCombatant extends Combatant {
 		formula,
 		{ updateTurn = true, messageMode, messageOptions = {} } = {},
 	) {
-		const action = this.getFlag("usr", "action") || {};
-		const stance = action.stance || "defensive";
-		let position = this.getFlag("usr", "position") ?? 4;
-
-		const difficulty =
-			stance === "aggressive" ? 6 : stance === "defensive" ? 2 : 4;
 		const actor = this.actor;
-
 		if (!actor) {
 			ui.notifications.warn(
 				game.i18n.format("USR.NotifyCombatantNoActor", { name: this.name }),
@@ -32,55 +34,43 @@ export class usrCombatant extends Combatant {
 			return this;
 		}
 
-		let diceBonus = 0;
-		let positionChanged = false;
-		if (action.boostType === "initiative" && action.boostAmount > 0) {
-			const amount = Math.min(action.boostAmount, position);
-			diceBonus = amount;
-			position -= amount;
-			positionChanged = amount > 0;
+		const position = getCombatantPosition(this);
+
+		// Position 0 rolls no dice and scores 0 successes automatically.
+		if (position <= 0) {
+			await ChatMessage.create(
+				{
+					speaker: ChatMessage.getSpeaker({ actor }),
+					content: game.i18n.format("USR.CombatInitiativeZeroPos", {
+						name: foundry.utils.escapeHTML(this.name),
+					}),
+					flavor: game.i18n.format("USR.CombatInitiativeFlavor", {
+						position: 0,
+					}),
+				},
+				messageModeOptions(),
+			);
+			await this.update({ initiative: 0 });
+			return this;
 		}
 
-		const stanceLabel = game.i18n.localize(
-			`USR.Stance${stance.charAt(0).toUpperCase()}${stance.slice(1)}`,
-		);
-		const flavor = diceBonus
-			? game.i18n.format("USR.CombatInitiativeFlavorBoost", {
-					stance: stanceLabel,
-					boost: diceBonus,
-				})
-			: game.i18n.format("USR.CombatInitiativeFlavor", { stance: stanceLabel });
+		const flavor = game.i18n.format("USR.CombatInitiativeFlavor", {
+			position,
+		});
 
-		// Use the core usrRoll function directly
 		const rollResult = await usrRoll({
-			actor: this.actor,
+			actor,
 			trait: "initiative",
-			difficulty: difficulty,
-			diceBonus: diceBonus,
+			difficulty: position,
 			flavor,
 			createMessage: true,
 		});
 
-		if (!rollResult || !rollResult.result) {
+		if (!rollResult?.result) {
 			return this;
 		}
 
-		let successes = rollResult.result.successes;
-
-		// Handle Position Boost
-		if (action.boostType === "position" && successes > 0) {
-			successes -= 1;
-			position = Math.min(position + 1, 5);
-			positionChanged = true;
-		}
-
-		// Batch position and initiative updates into a single DB write
-		const updates = { initiative: successes };
-		if (positionChanged) {
-			updates["flags.usr.position"] = position;
-		}
-		await this.update(updates);
-
+		await this.update({ initiative: rollResult.result.successes });
 		return this;
 	}
 }

@@ -62,6 +62,9 @@
 	<div class="interaction-details">
 		<p>
 			<strong>{{item.name}}</strong>
+			{{#if committedLabel}}
+			<span class="committed-tag">{{committedLabel}}</span>
+			{{/if}}
 			{{#if bypassArmor}}
 			<span class="bypass-tag">{{localize "USR.BypassArmorTag"}}</span>
 			{{/if}}

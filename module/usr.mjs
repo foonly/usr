@@ -20,7 +20,9 @@ import {
 	needsMigration,
 } from "./helpers/migration.mjs";
 import {
+	buildBreakConcentrationUpdates,
 	getCombatant,
+	getCombatantPosition,
 	getDefenseDifficulty,
 	getDefenseWeapons,
 } from "./helpers/combat.mjs";
@@ -323,15 +325,26 @@ Hooks.on("renderChatMessageHTML", (message, html, data) => {
 
 			const combatant = getCombatant(target);
 			const inCombat = !!game.combat?.active && !!combatant;
+			const currentPos = getCombatantPosition(combatant);
+			const fullDefense = combatant?.getFlag("usr", "fullDefense") === true;
+			const acted = combatant?.getFlag("usr", "acted") === true;
+
+			const committedLabel =
+				attackData.committedMode === "lethality"
+					? game.i18n.localize("USR.CommittedStrikeLethalityTag")
+					: attackData.committedMode === "damage"
+						? game.i18n.localize("USR.CommittedStrikeDamageTag")
+						: "";
 
 			const templateData = {
 				...attackData,
+				committedLabel,
 				target: {
 					...attackData.target,
 					inCombat,
-					position: combatant?.getFlag("usr", "position") ?? 4,
-					acted: combatant?.getFlag("usr", "action.acted") ?? false,
-					stance: combatant?.getFlag("usr", "action.stance") ?? "neutral",
+					position: currentPos,
+					acted,
+					fullDefense,
 				},
 				defenseWeapons,
 				// Names are escaped here because the sentence is rendered as HTML.
@@ -366,37 +379,39 @@ Hooks.on("renderChatMessageHTML", (message, html, data) => {
 								dialog.element.querySelector("form"),
 							).object;
 							const itemId = formData.defenseItem;
-							const diceBonus = parseInt(formData.boostDice || "0", 10);
-							const actionType = formData.actionType || "main";
+							const defenseMode =
+								formData.defenseMode ||
+								(fullDefense ? "fullDefense" : "reactive");
 
-							let positionCost = diceBonus;
-							if (
-								actionType === "extra" &&
-								templateData.target.stance !== "defensive"
-							) {
-								positionCost += 1;
+							const useFullDefense =
+								inCombat && (fullDefense || defenseMode === "fullDefense");
+							const positionCost = inCombat && !useFullDefense ? 1 : 0;
+
+							if (inCombat) {
+								if (useFullDefense && !fullDefense && acted) {
+									ui.notifications.warn(
+										game.i18n.localize("USR.NotifyAlreadyActed"),
+									);
+									return false;
+								}
+								if (positionCost > currentPos) {
+									ui.notifications.warn(
+										game.i18n.localize("USR.NotifyNotEnoughPosition"),
+									);
+									return false;
+								}
 							}
 
-							if (inCombat && positionCost > templateData.target.position) {
-								ui.notifications.warn(
-									game.i18n.localize("USR.NotifyNotEnoughPosition"),
-								);
-								return false;
-							}
-
-							// Execute Roll
+							// Execute Roll (base 3D, or 4D with Full Defense)
 							let rollResult;
 
 							if (itemId === "unarmed") {
-								const difficulty = inCombat
-									? getDefenseDifficulty(templateData.target.stance)
-									: 3;
+								const difficulty = getDefenseDifficulty(useFullDefense);
 
 								rollResult = await game.usr.usrRoll({
 									actor: target,
 									trait: "melee",
 									difficulty: difficulty - 1,
-									diceBonus: diceBonus,
 									flavor: game.i18n.localize("USR.DefenseUnarmed"),
 									skipDamage: true,
 									createMessage: false,
@@ -405,21 +420,30 @@ Hooks.on("renderChatMessageHTML", (message, html, data) => {
 								const item = target.items.get(itemId);
 								if (item) {
 									rollResult = await item.rollDefend({
-										diceBonus,
+										fullDefense: useFullDefense,
 										createMessage: false,
 									});
 								}
 							}
 
-							// Handle Combatant updates
+							// Handle Combatant updates (spend Position, set Full Defense, break Aim/Reload)
 							if (inCombat && combatant) {
 								const updates = {
-									"flags.usr.position":
-										templateData.target.position - positionCost,
+									...buildBreakConcentrationUpdates(combatant, {
+										breakAim: true,
+										breakReload: true,
+									}),
 								};
-								if (actionType !== "extra")
-									updates["flags.usr.action.acted"] = true;
-								await combatant.update(updates);
+								if (positionCost > 0) {
+									updates["flags.usr.position"] = currentPos - positionCost;
+								}
+								if (useFullDefense && !fullDefense) {
+									updates["flags.usr.fullDefense"] = true;
+									updates["flags.usr.acted"] = true;
+								}
+								if (Object.keys(updates).length > 0) {
+									await combatant.update(updates);
+								}
 							}
 
 							// Create Defense Message and Resolve
@@ -450,54 +474,6 @@ Hooks.on("renderChatMessageHTML", (message, html, data) => {
 			});
 
 			await dialog.render({ force: true });
-
-			// Add interactivity after render
-			const html = dialog.element;
-			const slider = html.querySelector(".boost-dice-slider");
-			const valueDisplay = html.querySelector(".boost-value");
-			const actionRadios = html.querySelectorAll('input[name="actionType"]');
-			const maxPosition = templateData.target.position;
-			const stance = templateData.target.stance;
-
-			const updateSlider = () => {
-				const actionType =
-					html.querySelector('input[name="actionType"]:checked')?.value ||
-					"main";
-				let currentMax = maxPosition;
-
-				// Extra action cost (1 Position) unless in defensive stance
-				if (actionType === "extra" && stance !== "defensive") {
-					currentMax = Math.max(0, maxPosition - 1);
-				}
-
-				if (slider) {
-					slider.max = currentMax;
-					if (parseInt(slider.value, 10) > currentMax) {
-						slider.value = currentMax;
-					}
-					if (valueDisplay) valueDisplay.textContent = slider.value;
-				}
-
-				// Update max label if it exists
-				const maxLabel = html.querySelector(".slider-labels span:last-child");
-				if (maxLabel)
-					maxLabel.textContent = game.i18n.format("USR.DefenseBoostMax", {
-						max: currentMax,
-					});
-			};
-
-			if (slider) {
-				slider.addEventListener("input", (e) => {
-					if (valueDisplay) valueDisplay.textContent = e.target.value;
-				});
-			}
-
-			actionRadios.forEach((radio) => {
-				radio.addEventListener("change", updateSlider);
-			});
-
-			// Initial run
-			updateSlider();
 		});
 	}
 });
@@ -619,6 +595,7 @@ async function resolveInteraction(
 			const weapon = attacker.items.get(attackData.item.id) || attackData.item;
 			await game.usr.rollDamage(attacker, weapon, netSuccesses, target, false, {
 				bypassArmor: !!attackData.bypassArmor,
+				committedMode: attackData.committedMode ?? null,
 			});
 		}
 	} finally {
@@ -631,44 +608,31 @@ async function resolveInteraction(
 /* -------------------------------------------- */
 
 /**
- * Sync active combatant's target flag when manually targeting on canvas.
- * Enforce single targeting by releasing other targets.
+ * Enforce single targeting by releasing other targets, and refresh open actor sheets.
  */
 Hooks.on("targetToken", (user, token, targeted) => {
 	if (user.id !== game.user.id) return;
 
-	const refreshActorSheets = () => {
-		for (const app of foundry.applications.instances.values()) {
-			if (app instanceof usrActorSheet && app.rendered) {
-				app.render();
-			}
+	if (targeted) {
+		for (let t of user.targets) {
+			if (t !== token) t.setTarget(false, { releaseOthers: false, group: true });
 		}
-	};
-
-	if (!targeted) {
-		refreshActorSheets();
-		return;
 	}
 
-	// Enforce single target
-	for (let t of user.targets) {
-		if (t !== token) t.setTarget(false, { releaseOthers: false, group: true });
-	}
-
-	refreshActorSheets();
-
-	if (!game.combat?.active || game.combat.getFlag("usr", "phase") !== 3) return;
-
-	const activeCombatant = game.combat.turns[game.combat.turn];
-	if (!activeCombatant || (!activeCombatant.isOwner && !game.user.isGM)) return;
-
-	const targetedCombatant = game.combat.combatants.find(
-		(c) => c.tokenId === token.document.id,
-	);
-	if (targetedCombatant && targetedCombatant.id !== activeCombatant.id) {
-		activeCombatant.setFlag("usr", "action.targetId", targetedCombatant.id);
-	}
+	refreshOpenActorSheets();
 });
+
+/**
+ * Re-render open actor sheets so combat status (Position, Full Defense, Aim, Reload)
+ * stays in sync with the combat tracker.
+ */
+function refreshOpenActorSheets() {
+	for (const app of foundry.applications.instances.values()) {
+		if (app instanceof usrActorSheet && app.rendered) {
+			app.render();
+		}
+	}
+}
 
 /**
  * Draw the position tracker on tokens when in combat.
@@ -693,7 +657,7 @@ Hooks.on("refreshToken", (token) => {
 
 	// refreshToken fires often (e.g. while animating), so only redraw when
 	// the position or the token size changed.
-	const position = combatant.getFlag("usr", "position") ?? 4;
+	const position = getCombatantPosition(combatant);
 	const drawKey = `${position}:${token.w}:${token.h}`;
 	if (token.usrPosition.usrDrawKey === drawKey) return;
 	token.usrPosition.usrDrawKey = drawKey;
@@ -721,73 +685,40 @@ Hooks.on("refreshToken", (token) => {
 
 /**
  * Handle combatant updates:
- * 1. Refresh token when combatant position changes.
- * 2. Automatic phase transitions (Phase 1 -> Phase 2 and Phase 2 -> Phase 3).
+ * 1. Refresh token pips when combatant position changes.
+ * 2. Refresh open actor sheets so combat status stays live.
  */
-Hooks.on("updateCombatant", async (combatant, changed, options, userId) => {
+Hooks.on("updateCombatant", (combatant, changed) => {
 	if (foundry.utils.hasProperty(changed, "flags.usr.position")) {
 		const token = combatant.token?.object;
 		if (token) token.renderFlags.set({ refreshState: true });
 	}
-
-	// Automatic transitions
-	const combat = combatant.parent;
-	if (!combat || !combat.active) return;
-
-	// Only active GM should perform the automatic transitions
-	const activeGM = game.users.activeGM;
-	if (!activeGM || game.user.id !== activeGM.id) return;
-
-	const phase = combat.getFlag("usr", "phase") || 1;
-
-	// Phase 1 -> Phase 2 transition when all non-defeated combatants have defined their actions
-	if (
-		phase === 1 &&
-		foundry.utils.hasProperty(changed, "flags.usr.action.stance")
-	) {
-		const activeCombatants = combat.combatants.filter((c) => !c.isDefeated);
-		if (activeCombatants.length > 0) {
-			const allDefined = activeCombatants.every((c) => {
-				const action = c.getFlag("usr", "action");
-				return !!action?.stance;
-			});
-			if (allDefined) {
-				await combat.nextPhase();
-			}
-		}
-	}
-
-	// Phase 2 -> Phase 3 transition when all non-defeated combatants have rolled initiative
-	if (phase === 2 && "initiative" in changed) {
-		const activeCombatants = combat.combatants.filter((c) => !c.isDefeated);
-		if (activeCombatants.length > 0) {
-			const allRolled = activeCombatants.every((c) => c.initiative !== null);
-			if (allRolled) {
-				await combat.nextPhase();
-			}
-		}
+	if (foundry.utils.hasProperty(changed, "flags.usr") || "initiative" in changed) {
+		refreshOpenActorSheets();
 	}
 });
 
 /**
- * Handle turn changes in combat (Phase 3 only):
- * 1. Mark the previous combatant as acted (for GM only).
- * 2. Select, target, and pan to the active combatant's token (for GM & owner).
+ * Handle turn changes in combat:
+ * 1. Mark the previous combatant as acted (GM only, within the same round).
+ * 2. Select and pan to the active combatant's token (GM & owner).
  */
-Hooks.on("updateCombat", async (combat, changed, options, userId) => {
+Hooks.on("updateCombat", async (combat, changed) => {
 	if (!combat.active) return;
 
-	const phase = combat.getFlag("usr", "phase");
-	if (phase !== 3) return;
+	if ("round" in changed || "turn" in changed) {
+		refreshOpenActorSheets();
+	}
 
-	// Only trigger if turn index has changed
+	// Only trigger turn actions if turn index changed
 	if (!("turn" in changed)) return;
 
 	const currentTurn = changed.turn;
 	const activeGM = game.users.activeGM;
+	const roundChanged = "round" in changed;
 
-	// 1. Mark previous active combatant as acted (GM only)
-	if (activeGM && game.user.id === activeGM.id) {
+	// 1. Mark previous active combatant as acted (GM only, only within the same round)
+	if (!roundChanged && activeGM && game.user.id === activeGM.id) {
 		const priorTurn = combat.previous?.turn ?? null;
 		if (
 			priorTurn !== null &&
@@ -795,8 +726,8 @@ Hooks.on("updateCombat", async (combat, changed, options, userId) => {
 			priorTurn !== currentTurn
 		) {
 			const priorCombatant = combat.turns[priorTurn];
-			if (priorCombatant && !priorCombatant.getFlag("usr", "action.acted")) {
-				await priorCombatant.setFlag("usr", "action.acted", true);
+			if (priorCombatant && priorCombatant.getFlag("usr", "acted") !== true) {
+				await priorCombatant.setFlag("usr", "acted", true);
 			}
 		}
 	}
@@ -806,7 +737,6 @@ Hooks.on("updateCombat", async (combat, changed, options, userId) => {
 	const combatant = combat.turns[currentTurn];
 	if (!combatant) return;
 
-	// Only proceed if the current user is the owner of the combatant or a GM
 	if (!combatant.isOwner && !game.user.isGM) return;
 
 	const token = combatant.token?.object;
@@ -819,20 +749,6 @@ Hooks.on("updateCombat", async (combat, changed, options, userId) => {
 				duration: 250,
 			});
 		}
-	}
-
-	// Handle targeting
-	const action = combatant.getFlag("usr", "action");
-	if (action?.targetId && !action.targetId.startsWith("custom:")) {
-		const targetCombatant = combat.combatants.get(action.targetId);
-		const targetToken = targetCombatant?.token?.object;
-		if (targetToken && targetToken.isVisible) {
-			targetToken.setTarget(true, { releaseOthers: true });
-		} else {
-			canvas.tokens.setTargets([]);
-		}
-	} else {
-		canvas.tokens.setTargets([]);
 	}
 });
 

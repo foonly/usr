@@ -17,6 +17,47 @@
 		{{/if}}
 	</div>
 
+	{{#if inCombat}}
+	<div class="combat-status-bar">
+		<div class="combat-status-info">
+			<div class="sheet-position" title="{{localize 'USR.TrackerPosition' value=combatStatus.position max=5}}">
+				<span class="status-label">{{localize "USR.Position"}}:</span>
+				<div class="position-dots">
+					{{#each combatStatus.positionDots}}
+					<div class="dot {{#if this}}filled{{else}}empty{{/if}}"></div>
+					{{/each}}
+				</div>
+				<span class="position-value">{{combatStatus.position}}/5</span>
+			</div>
+
+			{{#if combatStatus.fullDefense}}
+			<span class="combat-badge full-defense" title="{{localize 'USR.ActionFullDefenseHint'}}">
+				<i class="fa-solid fa-shield-halved"></i> {{localize "USR.ActionFullDefenseShort"}}
+			</span>
+			{{/if}}
+
+			{{#if combatStatus.hasAim}}
+			<span class="combat-badge aim-badge" title="{{#if combatStatus.aim.targetName}}{{localize 'USR.AimTargetTooltip' target=combatStatus.aim.targetName}}{{else}}{{localize 'USR.ActionAim'}}{{/if}}">
+				<i class="fa-solid fa-crosshairs"></i> {{localize "USR.AimBadge" count=combatStatus.aim.successes}}
+				<a class="combat-clear-aim" title="{{localize 'USR.ClearAim'}}"><i class="fa-solid fa-xmark"></i></a>
+			</span>
+			{{/if}}
+		</div>
+
+		<div class="combat-quick-actions">
+			<button type="button" class="combat-action-btn combat-regain-position" title="{{localize 'USR.ActionRegainPositionTooltip'}}">
+				<i class="fa-solid fa-arrows-up-to-line"></i> {{localize "USR.ActionRegainPositionShort"}}
+			</button>
+			<button type="button" class="combat-action-btn combat-full-defense {{#if combatStatus.fullDefense}}active{{/if}}" title="{{localize 'USR.ActionFullDefenseTooltip'}}">
+				<i class="fa-solid fa-shield-halved"></i> {{localize "USR.ActionFullDefense"}}
+			</button>
+			<button type="button" class="combat-action-btn combat-tactical-sprint" title="{{localize 'USR.ActionTacticalSprintTooltip'}}">
+				<i class="fa-solid fa-person-running"></i> {{localize "USR.ActionTacticalSprintShort"}}
+			</button>
+		</div>
+	</div>
+	{{/if}}
+
 	<section class="combat-weapons">
 		<h3 class="section-header">{{localize "USR.SheetWeapons"}}</h3>
 		<div class="weapon-cards">
@@ -63,6 +104,9 @@
 				<div class="card-buttons">
 					<button class="rollable weapon-roll" data-roll-type="attack">
 						<i class="fa-solid fa-swords"></i> {{localize "USR.Attack"}}
+					</button>
+					<button class="rollable weapon-roll" data-roll-type="committed" title="{{localize 'USR.CommittedStrikeTooltip'}}">
+						<i class="fa-solid fa-fire"></i> {{localize "USR.CommittedStrikeShort"}}
 					</button>
 					<button class="rollable weapon-roll" data-roll-type="bypass">
 						<i class="fa-solid fa-crosshairs"></i> {{localize "USR.BypassArmor"}}
@@ -127,6 +171,9 @@
 					<button class="rollable weapon-roll" data-roll-type="attack">
 						<i class="fa-solid fa-swords"></i> {{localize "USR.Attack"}}
 					</button>
+					<button class="rollable weapon-roll" data-roll-type="committed" title="{{localize 'USR.CommittedStrikeTooltip'}}">
+						<i class="fa-solid fa-fire"></i> {{localize "USR.CommittedStrikeShort"}}
+					</button>
 					<button class="rollable weapon-roll" data-roll-type="bypass">
 						<i class="fa-solid fa-crosshairs"></i> {{localize "USR.BypassArmor"}}
 					</button>
@@ -146,12 +193,14 @@
 					/>
 					<h4 class="weapon-name">{{item.name}}</h4>
 					<div class="weapon-controls">
+						{{#unless item.system.noReload}}
 						<a
 							class="item-control item-reload"
 							title="{{localize 'USR.ItemReloadWeapon'}}"
 							data-item-id="{{_id}}"
 							><i class="fas fa-redo-alt"></i
 						></a>
+						{{/unless}}
 						<a
 							class="item-control item-toggle-equipped"
 							title="{{localize 'USR.ItemUnequip'}}"
@@ -175,12 +224,14 @@
 						<span class="label">{{localize "USR.Penetration"}}:</span>
 						<span class="value">{{item.system.penetration}}</span>
 					</div>
+					{{#unless item.system.noReload}}
 					<div class="stat">
 						<span class="label">{{localize "USR.ItemMagazineShort"}}:</span>
 						<span class="value"
-							>{{item.system.magazine}}/{{item.system.shots}}</span
+							>{{item.system.magazine}}/{{item.system.shots}}{{#if item.reloadProgress}} ({{item.reloadProgress.progress}}/{{item.reloadProgress.required}}){{/if}}</span
 						>
 					</div>
+					{{/unless}}
 					<div class="stat">
 						<span class="label">{{localize "USR.Ammo"}}:</span>
 						<span class="value">{{item.system.ammo}}</span>
@@ -197,6 +248,27 @@
 					{{/if}}
 				</div>
 
+				<div class="card-buttons ranged-actions">
+					<button type="button" class="weapon-roll ranged-aim" data-item-id="{{_id}}" title="{{localize 'USR.ActionAimTooltip'}}">
+						<i class="fa-solid fa-crosshairs"></i> {{localize "USR.ActionAim"}}
+					</button>
+					{{#if @root.inCombat}}
+					<button type="button" class="weapon-roll ranged-snap-aim" data-item-id="{{_id}}" title="{{localize 'USR.ActionSnapAimTooltip'}}">
+						<i class="fa-solid fa-bolt"></i> {{localize "USR.ActionSnapAimShort"}}
+					</button>
+					{{/if}}
+					{{#unless item.system.noReload}}
+					<button type="button" class="weapon-roll item-reload" data-item-id="{{_id}}" title="{{localize 'USR.ItemReloadWeapon'}}">
+						<i class="fa-solid fa-redo-alt"></i> {{localize "USR.ActionReload"}}{{#if item.reloadProgress}} ({{item.reloadProgress.progress}}/{{item.reloadProgress.required}}){{/if}}
+					</button>
+					{{#if @root.inCombat}}
+					<button type="button" class="weapon-roll ranged-quick-reload" data-item-id="{{_id}}" title="{{localize 'USR.ActionQuickReloadTooltip'}}">
+						<i class="fa-solid fa-forward"></i> {{localize "USR.ActionQuickReloadShort"}}
+					</button>
+					{{/if}}
+					{{/unless}}
+				</div>
+
 				<div class="range-tables">
 					<div class="range-group">
 						<div class="group-label">{{localize "USR.Normal"}}</div>
@@ -204,13 +276,13 @@
 							{{#each item.rangeTables.normal}}
 							<button
 								type="button"
-								class="range-roll rollable {{#if (eq ../system.magazine 0)}}empty-mag{{/if}}"
+								class="range-roll rollable {{#if ../isOutOfAmmo}}empty-mag{{/if}}"
 								data-roll-usr="{{dice}}"
 								data-label="{{../name}} ({{localize label}})"
 								data-trait="ranged"
 								data-spec="{{../system.specialization}}"
 								data-item-id="{{../_id}}"
-								title="{{#if (eq ../system.magazine 0)}}{{localize 'USR.SheetMagazineEmpty'}}{{else}}{{localize 'USR.SheetFireAtRange'}}{{/if}}"
+								title="{{#if ../isOutOfAmmo}}{{localize 'USR.SheetMagazineEmpty'}}{{else}}{{localize 'USR.SheetFireAtRange'}}{{/if}}"
 							>
 								<span class="range-label">{{localize label}} ({{dice}}D)</span>
 								<span class="range-value">{{value}}</span>
@@ -224,15 +296,16 @@
 							{{#each item.rangeTables.aimed}}
 							<button
 								type="button"
-								class="range-roll rollable {{#if (eq ../system.magazine 0)}}empty-mag{{/if}}"
+								class="range-roll rollable {{#if ../isOutOfAmmo}}empty-mag{{/if}}"
 								data-roll-usr="{{dice}}"
+								data-aim-required="{{aimRequired}}"
 								data-label="{{../name}} ({{localize 'USR.SheetRangeAimed' range=(localize label)}})"
 								data-trait="ranged"
 								data-spec="{{../system.specialization}}"
 								data-item-id="{{../_id}}"
-								title="{{#if (eq ../system.magazine 0)}}{{localize 'USR.SheetMagazineEmpty'}}{{else}}{{localize 'USR.SheetFireAtRange'}}{{/if}}"
+								title="{{#if ../isOutOfAmmo}}{{localize 'USR.SheetMagazineEmpty'}}{{else}}{{localize 'USR.SheetFireAtAimedRange' aim=aimRequired}}{{/if}}"
 							>
-								<span class="range-label">{{localize label}} ({{dice}}D)</span>
+								<span class="range-label">{{localize label}} ({{dice}}D · A{{aimRequired}})</span>
 								<span class="range-value">{{value}}</span>
 							</button>
 							{{/each}}

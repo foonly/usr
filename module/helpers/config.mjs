@@ -281,6 +281,8 @@ usr.rangeDice = {
 	aimed: [4, 3, 2, 1],
 };
 
+usr.rangeAimRequired = [1, 2, 3, 4];
+
 usr.traumaTable = [
 	{ total: 13, label: "USR.TraumaGlancingBlow", bleeding: "none" },
 	{ total: 16, label: "USR.TraumaFalteringPain", bleeding: "none" },

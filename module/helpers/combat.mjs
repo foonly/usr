@@ -1,3 +1,8 @@
+import { messageModeOptions } from "./chat.mjs";
+
+export const DEFAULT_POSITION = 4;
+export const MAX_POSITION = 5;
+
 /**
  * Find the combatant representing an actor in a combat.
  * Unlinked token actors are matched by their token, so several tokens of the
@@ -18,23 +23,522 @@ export function getCombatant(actor, combat = game.combat) {
 }
 
 /**
- * Get an actor's combat stance for the current round, if any.
- * @param {Actor} actor
- * @returns {string|undefined}  "aggressive", "neutral" or "defensive"
+ * Read a combatant's current Position (0-5, default 4).
+ * @param {Combatant|null|undefined} combatant
+ * @returns {number}
  */
-export function getStance(actor) {
-	return getCombatant(actor)?.getFlag("usr", "action.stance") || undefined;
+export function getCombatantPosition(combatant) {
+	return combatant?.getFlag("usr", "position") ?? DEFAULT_POSITION;
 }
 
 /**
- * Base defense difficulty (number of dice) for a combat stance.
- * @param {string|undefined} stance
+ * Read an actor's current Position in the active combat (default 4).
+ * @param {Actor} actor
  * @returns {number}
  */
-export function getDefenseDifficulty(stance) {
-	if (stance === "aggressive") return 2;
-	if (stance === "defensive") return 4;
-	return 3;
+export function getPosition(actor) {
+	return getCombatantPosition(getCombatant(actor));
+}
+
+/**
+ * Whether a combatant (or actor) is currently in Full Defense for this round.
+ * @param {Actor|null|undefined} actor
+ * @returns {boolean}
+ */
+export function isFullDefense(actor) {
+	return getCombatant(actor)?.getFlag("usr", "fullDefense") === true;
+}
+
+/**
+ * Base defense difficulty (number of dice).
+ * Normal melee defense is 3D; Full Defense raises base defense to 4D.
+ * @param {boolean} [fullDefense=false]
+ * @returns {number}
+ */
+export function getDefenseDifficulty(fullDefense = false) {
+	return fullDefense ? 4 : 3;
+}
+
+/**
+ * Read a combatant's current Aim state.
+ * @param {Combatant|null|undefined} combatant
+ * @returns {{successes: number, targetUuid: string|null, targetName: string}}
+ */
+export function getAimState(combatant) {
+	const raw = combatant?.getFlag("usr", "aim");
+	return {
+		successes: Number.isFinite(raw?.successes) ? Math.max(0, raw.successes) : 0,
+		targetUuid: raw?.targetUuid ?? null,
+		targetName: raw?.targetName ?? "",
+	};
+}
+
+/**
+ * Read a combatant's current Reload progress state.
+ * @param {Combatant|null|undefined} combatant
+ * @returns {{itemId: string|null, progress: number}}
+ */
+export function getReloadState(combatant) {
+	const raw = combatant?.getFlag("usr", "reload");
+	return {
+		itemId: raw?.itemId ?? null,
+		progress: Number.isFinite(raw?.progress) ? Math.max(0, raw.progress) : 0,
+	};
+}
+
+/**
+ * Get a stable reference for the user's currently targeted token (if any).
+ * Uses token document UUID so unlinked tokens of the same actor are distinct.
+ * @returns {{uuid: string|null, name: string, actor: Actor|null}}
+ */
+export function getCurrentTargetRef() {
+	const token = game.user.targets.first();
+	if (!token) return { uuid: null, name: "", actor: null };
+	return {
+		uuid: token.document?.uuid ?? token.actor?.uuid ?? null,
+		name: token.name || token.actor?.name || "",
+		actor: token.actor ?? null,
+	};
+}
+
+/**
+ * Build update fields that break Aim and/or Reload progress on a combatant.
+ * @param {Combatant|null|undefined} combatant
+ * @param {object} [options]
+ * @param {boolean} [options.breakAim=true]
+ * @param {boolean} [options.breakReload=true]
+ * @returns {object}
+ */
+export function buildBreakConcentrationUpdates(
+	combatant,
+	{ breakAim = true, breakReload = true } = {},
+) {
+	const updates = {};
+	if (!combatant) return updates;
+
+	if (breakAim) {
+		const aim = getAimState(combatant);
+		if (aim.successes > 0 || aim.targetUuid) {
+			updates["flags.usr.aim"] = {
+				successes: 0,
+				targetUuid: null,
+				targetName: "",
+			};
+		}
+	}
+
+	if (breakReload) {
+		const reload = getReloadState(combatant);
+		if (reload.progress > 0 || reload.itemId) {
+			updates["flags.usr.reload"] = {
+				itemId: null,
+				progress: 0,
+			};
+		}
+	}
+
+	return updates;
+}
+
+/**
+ * Clear Aim and/or Reload progress on a combatant if currently active.
+ * @param {Combatant|null|undefined} combatant
+ * @param {object} [options]
+ */
+export async function breakCombatConcentration(combatant, options = {}) {
+	if (!combatant) return;
+	const updates = buildBreakConcentrationUpdates(combatant, options);
+	if (Object.keys(updates).length > 0) {
+		await combatant.update(updates);
+	}
+}
+
+/**
+ * Perform the Regain Position main action (+3 Position, max 5).
+ * @param {Combatant} combatant
+ * @returns {Promise<boolean>}
+ */
+export async function performRegainPosition(combatant) {
+	if (!combatant) return false;
+	const current = getCombatantPosition(combatant);
+	const next = Math.min(MAX_POSITION, current + 3);
+	const updates = {
+		"flags.usr.position": next,
+		"flags.usr.acted": true,
+		...buildBreakConcentrationUpdates(combatant, {
+			breakAim: false,
+			breakReload: true,
+		}),
+	};
+	await combatant.update(updates);
+
+	if (combatant.actor) {
+		await ChatMessage.create(
+			{
+				speaker: ChatMessage.getSpeaker({ actor: combatant.actor }),
+				content: game.i18n.format("USR.ActionRegainPositionMsg", {
+					name: foundry.utils.escapeHTML(combatant.name),
+					from: current,
+					to: next,
+				}),
+				flavor: game.i18n.localize("USR.ActionRegainPosition"),
+			},
+			messageModeOptions(),
+		);
+	}
+	return true;
+}
+
+/**
+ * Perform or toggle the Full Defense main action for the rest of the round.
+ * @param {Combatant} combatant
+ * @returns {Promise<boolean>}
+ */
+export async function performFullDefense(combatant) {
+	if (!combatant) return false;
+	const current = combatant.getFlag("usr", "fullDefense") === true;
+	const next = !current;
+	const updates = {
+		"flags.usr.fullDefense": next,
+	};
+	if (next) {
+		updates["flags.usr.acted"] = true;
+		Object.assign(
+			updates,
+			buildBreakConcentrationUpdates(combatant, {
+				breakAim: true,
+				breakReload: true,
+			}),
+		);
+	}
+	await combatant.update(updates);
+
+	if (next && combatant.actor) {
+		await ChatMessage.create(
+			{
+				speaker: ChatMessage.getSpeaker({ actor: combatant.actor }),
+				content: game.i18n.format("USR.ActionFullDefenseMsg", {
+					name: foundry.utils.escapeHTML(combatant.name),
+				}),
+				flavor: game.i18n.localize("USR.ActionFullDefense"),
+			},
+			messageModeOptions(),
+		);
+	}
+	return true;
+}
+
+/**
+ * Perform a Tactical Sprint (1 Position: fast movement without spending Main Action).
+ * Breaks any active Aim or Reload progress.
+ * @param {Combatant} combatant
+ * @returns {Promise<boolean>}
+ */
+export async function performTacticalSprint(combatant) {
+	if (!combatant) return false;
+	const current = getCombatantPosition(combatant);
+	if (current < 1) {
+		ui.notifications.warn(game.i18n.localize("USR.NotifyNotEnoughPosition"));
+		return false;
+	}
+	const next = current - 1;
+	const updates = {
+		"flags.usr.position": next,
+		...buildBreakConcentrationUpdates(combatant, {
+			breakAim: true,
+			breakReload: true,
+		}),
+	};
+	await combatant.update(updates);
+
+	if (combatant.actor) {
+		await ChatMessage.create(
+			{
+				speaker: ChatMessage.getSpeaker({ actor: combatant.actor }),
+				content: game.i18n.format("USR.ActionTacticalSprintMsg", {
+					name: foundry.utils.escapeHTML(combatant.name),
+					position: next,
+				}),
+				flavor: game.i18n.localize("USR.ActionTacticalSprint"),
+			},
+			messageModeOptions(),
+		);
+	}
+	return true;
+}
+
+/**
+ * Perform an Aim Main Action (4D Ranged roll) or Snap-Aim (2 Position for +2 Aim).
+ * @param {Actor} actor
+ * @param {Item} item
+ * @param {object} [options]
+ * @param {boolean} [options.snap=false]
+ * @returns {Promise<boolean>}
+ */
+export async function performAimAction(actor, item, { snap = false } = {}) {
+	if (!actor || !item || item.type !== "ranged") return false;
+	const combatant = game.combat?.active ? getCombatant(actor) : null;
+	const targetRef = getCurrentTargetRef();
+
+	if (snap) {
+		if (!combatant) {
+			ui.notifications.warn(game.i18n.localize("USR.NotifyRequiresCombat"));
+			return false;
+		}
+		const currentPos = getCombatantPosition(combatant);
+		if (currentPos < 2) {
+			ui.notifications.warn(game.i18n.localize("USR.NotifyNotEnoughPosition"));
+			return false;
+		}
+		const existing = getAimState(combatant);
+		const sameTarget =
+			!existing.targetUuid ||
+			!targetRef.uuid ||
+			existing.targetUuid === targetRef.uuid;
+		const baseSuccesses = sameTarget ? existing.successes : 0;
+		const totalAim = baseSuccesses + 2;
+
+		const updates = {
+			"flags.usr.position": currentPos - 2,
+			"flags.usr.aim": {
+				successes: totalAim,
+				targetUuid: targetRef.uuid ?? (sameTarget ? existing.targetUuid : null),
+				targetName: targetRef.name || (sameTarget ? existing.targetName : ""),
+			},
+			...buildBreakConcentrationUpdates(combatant, {
+				breakAim: false,
+				breakReload: true,
+			}),
+		};
+		await combatant.update(updates);
+
+		await ChatMessage.create(
+			{
+				speaker: ChatMessage.getSpeaker({ actor }),
+				content: game.i18n.format("USR.ActionSnapAimMsg", {
+					name: foundry.utils.escapeHTML(actor.name),
+					weapon: foundry.utils.escapeHTML(item.name),
+					total: totalAim,
+				}),
+				flavor: game.i18n.localize("USR.ActionSnapAim"),
+			},
+			messageModeOptions(),
+		);
+		return true;
+	}
+
+	const label = `${foundry.utils.escapeHTML(item.name)} (${game.i18n.localize("USR.ActionAim")})`;
+	const rollResult = await game.usr.usrRoll({
+		actor,
+		item,
+		trait: "ranged",
+		spec: item.system.specialization || "",
+		flavor: label,
+		difficulty: 4,
+		skipDamage: true,
+	});
+
+	if (!rollResult?.result) return false;
+
+	if (combatant) {
+		const gained = rollResult.result.successes ?? 0;
+		const existing = getAimState(combatant);
+		const sameTarget =
+			!existing.targetUuid ||
+			!targetRef.uuid ||
+			existing.targetUuid === targetRef.uuid;
+		const baseSuccesses = sameTarget ? existing.successes : 0;
+		const totalAim = baseSuccesses + gained;
+
+		const updates = {
+			"flags.usr.acted": true,
+			"flags.usr.aim": {
+				successes: totalAim,
+				targetUuid: targetRef.uuid ?? (sameTarget ? existing.targetUuid : null),
+				targetName: targetRef.name || (sameTarget ? existing.targetName : ""),
+			},
+			...buildBreakConcentrationUpdates(combatant, {
+				breakAim: false,
+				breakReload: true,
+			}),
+		};
+		await combatant.update(updates);
+	}
+
+	return true;
+}
+
+/**
+ * Perform a Reload Main Action or Quick Reload (2 Position for +1 reload step).
+ * Outside combat, a single click completes one reload immediately.
+ * @param {Actor} actor
+ * @param {Item} item
+ * @param {object} [options]
+ * @param {boolean} [options.quick=false]
+ * @returns {Promise<boolean>}
+ */
+export async function performReloadAction(actor, item, { quick = false } = {}) {
+	if (!actor || !item || item.type !== "ranged") return false;
+
+	const reloadSteps = item.system.reload ?? 1;
+	if (reloadSteps <= 0) {
+		ui.notifications.info(game.i18n.localize("USR.NotifyNoReloadNeeded"));
+		return false;
+	}
+
+	const magazine = item.system.magazine ?? 0;
+	const capacity = item.system.shots ?? 1;
+	const ammo = item.system.ammo ?? 0;
+	const reloadAmount = item.system.reloadAmount ?? 0;
+
+	const needed = capacity - magazine;
+	if (needed <= 0) {
+		ui.notifications.info(game.i18n.localize("USR.NotifyMagazineFull"));
+		return false;
+	}
+	if (ammo <= 0) {
+		ui.notifications.warn(game.i18n.localize("USR.NotifyNoAmmo"));
+		return false;
+	}
+
+	const combatant = game.combat?.active ? getCombatant(actor) : null;
+	if (quick && !combatant) {
+		ui.notifications.warn(game.i18n.localize("USR.NotifyRequiresCombat"));
+		return false;
+	}
+
+	const combatantUpdates = {};
+	let completed = true;
+	let nextProgress = reloadSteps;
+
+	if (combatant) {
+		if (quick) {
+			const currentPos = getCombatantPosition(combatant);
+			if (currentPos < 2) {
+				ui.notifications.warn(
+					game.i18n.localize("USR.NotifyNotEnoughPosition"),
+				);
+				return false;
+			}
+			combatantUpdates["flags.usr.position"] = currentPos - 2;
+		} else {
+			combatantUpdates["flags.usr.acted"] = true;
+		}
+
+		// Reloading breaks Aim
+		Object.assign(
+			combatantUpdates,
+			buildBreakConcentrationUpdates(combatant, {
+				breakAim: true,
+				breakReload: false,
+			}),
+		);
+
+		const existing = getReloadState(combatant);
+		nextProgress = existing.itemId === item.id ? existing.progress + 1 : 1;
+		completed = nextProgress >= reloadSteps;
+
+		combatantUpdates["flags.usr.reload"] = completed
+			? { itemId: null, progress: 0 }
+			: { itemId: item.id, progress: nextProgress };
+	}
+
+	const flavorKey = quick ? "USR.ActionQuickReload" : "USR.SheetReloadFlavor";
+
+	if (completed) {
+		const loadLimit = reloadAmount > 0 ? Math.min(needed, reloadAmount) : needed;
+		const actual = Math.min(loadLimit, ammo);
+		await item.update({
+			"system.magazine": magazine + actual,
+			"system.ammo": ammo - actual,
+		});
+		if (combatant && Object.keys(combatantUpdates).length > 0) {
+			await combatant.update(combatantUpdates);
+		}
+		await ChatMessage.create(
+			{
+				speaker: ChatMessage.getSpeaker({ actor }),
+				content: game.i18n.format("USR.SheetReloadContent", {
+					name: foundry.utils.escapeHTML(item.name),
+					count: actual,
+				}),
+				flavor: game.i18n.localize(flavorKey),
+			},
+			messageModeOptions(),
+		);
+	} else {
+		await combatant.update(combatantUpdates);
+		await ChatMessage.create(
+			{
+				speaker: ChatMessage.getSpeaker({ actor }),
+				content: game.i18n.format("USR.SheetReloadProgress", {
+					name: foundry.utils.escapeHTML(item.name),
+					progress: nextProgress,
+					required: reloadSteps,
+				}),
+				flavor: game.i18n.localize(flavorKey),
+			},
+			messageModeOptions(),
+		);
+	}
+
+	return true;
+}
+
+/**
+ * Prompt the attacker to choose a Committed Strike bonus (2 Position, Melee only).
+ * Validates Position when in active combat, and spends 2 Position once chosen.
+ * @param {Actor} actor
+ * @returns {Promise<"lethality"|"damage"|null>}
+ */
+export async function chooseCommittedStrike(actor) {
+	const combatant = game.combat?.active ? getCombatant(actor) : null;
+	if (combatant && getCombatantPosition(combatant) < 2) {
+		ui.notifications.warn(game.i18n.localize("USR.NotifyNotEnoughPosition"));
+		return null;
+	}
+
+	const { DialogV2 } = foundry.applications.api;
+	const choice = await DialogV2.wait({
+		window: { title: game.i18n.localize("USR.CommittedStrikeTitle") },
+		content: `<p>${game.i18n.localize("USR.CommittedStrikePrompt")}</p>`,
+		classes: ["usr", "dialog", "committed-strike-dialog"],
+		buttons: [
+			{
+				action: "lethality",
+				icon: "fa-solid fa-skull",
+				label: game.i18n.localize("USR.CommittedStrikeLethality"),
+				default: true,
+				callback: () => "lethality",
+			},
+			{
+				action: "damage",
+				icon: "fa-solid fa-burst",
+				label: game.i18n.localize("USR.CommittedStrikeDamage"),
+				callback: () => "damage",
+			},
+		],
+		rejectClose: false,
+	});
+
+	if (!choice) return null;
+
+	if (combatant) {
+		const currentPos = getCombatantPosition(combatant);
+		if (currentPos < 2) {
+			ui.notifications.warn(game.i18n.localize("USR.NotifyNotEnoughPosition"));
+			return null;
+		}
+		await combatant.update({
+			"flags.usr.position": currentPos - 2,
+			...buildBreakConcentrationUpdates(combatant, {
+				breakAim: true,
+				breakReload: true,
+			}),
+		});
+	}
+
+	return choice;
 }
 
 /**

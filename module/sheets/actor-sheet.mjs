@@ -10,9 +10,21 @@ import {
 } from "../helpers/dialog.mjs";
 import { usr } from "../helpers/config.mjs";
 import {
+	breakCombatConcentration,
+	chooseCommittedStrike,
+	getAimState,
 	getBypassPenalty,
+	getCombatant,
+	getCombatantPosition,
 	getDefenseDifficulty,
-	getStance,
+	getReloadState,
+	isFullDefense,
+	MAX_POSITION,
+	performAimAction,
+	performFullDefense,
+	performRegainPosition,
+	performReloadAction,
+	performTacticalSprint,
 } from "../helpers/combat.mjs";
 import { messageModeOptions } from "../helpers/chat.mjs";
 
@@ -225,6 +237,26 @@ export class usrActorSheet extends HandlebarsApplicationMixin(ActorSheet) {
 				}
 			: null;
 
+		const combatant = game.combat?.active ? getCombatant(this.actor) : null;
+		let combatStatus = null;
+		if (combatant) {
+			const position = getCombatantPosition(combatant);
+			const aim = getAimState(combatant);
+			const reload = getReloadState(combatant);
+			combatStatus = {
+				position,
+				positionDots: Array.from(
+					{ length: MAX_POSITION },
+					(_, i) => i < position,
+				),
+				fullDefense: combatant.getFlag("usr", "fullDefense") === true,
+				acted: combatant.getFlag("usr", "acted") === true,
+				aim,
+				hasAim: aim.successes > 0,
+				reload,
+			};
+		}
+
 		Object.assign(context, {
 			actor: actorData,
 			items,
@@ -239,6 +271,8 @@ export class usrActorSheet extends HandlebarsApplicationMixin(ActorSheet) {
 			customModifierContinuous,
 			customModOptions,
 			currentTarget,
+			inCombat: Boolean(combatant),
+			combatStatus,
 		});
 
 		if (actorData.type === "character") {
@@ -320,6 +354,20 @@ export class usrActorSheet extends HandlebarsApplicationMixin(ActorSheet) {
 				}
 				ranged.push(item);
 				if (item.system.equipped) equippedRanged.push(item);
+				item.system.noReload = (item.system.reload ?? 1) === 0;
+				item.isOutOfAmmo = item.system.noReload
+					? (item.system.ammo ?? 0) <= 0
+					: (item.system.magazine ?? 0) <= 0;
+				const activeReload = context.combatStatus?.reload;
+				item.reloadProgress =
+					activeReload &&
+					activeReload.itemId === item._id &&
+					activeReload.progress > 0
+						? {
+								progress: activeReload.progress,
+								required: item.system.reload ?? 1,
+							}
+						: null;
 				// Prepare range tables for combat cards
 				const acc = Math.clamp(item.system.accuracy, 0, 7);
 				item.rangeTables = {
@@ -331,6 +379,7 @@ export class usrActorSheet extends HandlebarsApplicationMixin(ActorSheet) {
 					aimed: usr.rangeTables.aimed[acc].map((val, i) => ({
 						label: usr.rangeLabels.aimed[i],
 						dice: usr.rangeDice.aimed[i],
+						aimRequired: usr.rangeAimRequired[i],
 						value: val,
 					})),
 				};
@@ -533,43 +582,69 @@ export class usrActorSheet extends HandlebarsApplicationMixin(ActorSheet) {
 			}
 		});
 
+		on(".combat-regain-position", async (event) => {
+			event.preventDefault();
+			const combatant = game.combat?.active ? getCombatant(this.actor) : null;
+			if (combatant) await performRegainPosition(combatant);
+		});
+
+		on(".combat-full-defense", async (event) => {
+			event.preventDefault();
+			const combatant = game.combat?.active ? getCombatant(this.actor) : null;
+			if (combatant) await performFullDefense(combatant);
+		});
+
+		on(".combat-tactical-sprint", async (event) => {
+			event.preventDefault();
+			const combatant = game.combat?.active ? getCombatant(this.actor) : null;
+			if (combatant) await performTacticalSprint(combatant);
+		});
+
+		on(".combat-clear-aim", async (event) => {
+			event.preventDefault();
+			const combatant = game.combat?.active ? getCombatant(this.actor) : null;
+			if (combatant) {
+				await breakCombatConcentration(combatant, {
+					breakAim: true,
+					breakReload: false,
+				});
+			}
+		});
+
+		on(".ranged-aim", async (event) => {
+			event.preventDefault();
+			const itemId =
+				event.currentTarget.dataset.itemId ||
+				event.currentTarget.closest(".item")?.dataset.itemId;
+			const item = this.actor.items.get(itemId);
+			if (item) await performAimAction(this.actor, item, { snap: false });
+		});
+
+		on(".ranged-snap-aim", async (event) => {
+			event.preventDefault();
+			const itemId =
+				event.currentTarget.dataset.itemId ||
+				event.currentTarget.closest(".item")?.dataset.itemId;
+			const item = this.actor.items.get(itemId);
+			if (item) await performAimAction(this.actor, item, { snap: true });
+		});
+
+		on(".ranged-quick-reload", async (event) => {
+			event.preventDefault();
+			const itemId =
+				event.currentTarget.dataset.itemId ||
+				event.currentTarget.closest(".item")?.dataset.itemId;
+			const item = this.actor.items.get(itemId);
+			if (item) await performReloadAction(this.actor, item, { quick: true });
+		});
+
 		on(".item-reload", async (event) => {
 			event.preventDefault();
 			const element = event.currentTarget;
-			const item = this.actor.items.get(element.dataset.itemId);
-			if (item && item.type === "ranged") {
-				const magazine = item.system.magazine ?? 0;
-				const capacity = item.system.shots ?? 1;
-				const ammo = item.system.ammo ?? 0;
-
-				const needed = capacity - magazine;
-				if (needed <= 0) {
-					ui.notifications.info(game.i18n.localize("USR.NotifyMagazineFull"));
-					return;
-				}
-				if (ammo <= 0) {
-					ui.notifications.warn(game.i18n.localize("USR.NotifyNoAmmo"));
-					return;
-				}
-
-				const actual = Math.min(needed, ammo);
-				await item.update({
-					"system.magazine": magazine + actual,
-					"system.ammo": ammo - actual,
-				});
-
-				await ChatMessage.create(
-					{
-						speaker: ChatMessage.getSpeaker({ actor: this.actor }),
-						content: game.i18n.format("USR.SheetReloadContent", {
-							name: foundry.utils.escapeHTML(item.name),
-							count: actual,
-						}),
-						flavor: game.i18n.localize("USR.SheetReloadFlavor"),
-					},
-					messageModeOptions(),
-				);
-			}
+			const itemId =
+				element.dataset.itemId || element.closest(".item")?.dataset.itemId;
+			const item = this.actor.items.get(itemId);
+			if (item) await performReloadAction(this.actor, item, { quick: false });
 		});
 
 		const toggleEmptySpecs = html.querySelector(".toggle-empty-specs");
@@ -645,6 +720,7 @@ export class usrActorSheet extends HandlebarsApplicationMixin(ActorSheet) {
 			dataset.rollType &&
 			(dataset.rollType === "item" ||
 				dataset.rollType === "attack" ||
+				dataset.rollType === "committed" ||
 				dataset.rollType === "bypass" ||
 				dataset.rollType === "defend")
 		) {
@@ -652,20 +728,29 @@ export class usrActorSheet extends HandlebarsApplicationMixin(ActorSheet) {
 			if (itemId === "unarmed") {
 				const unarmedData = this._getUnarmedWeapon();
 				const spec = unarmedData.system.specialization;
-				const stance = getStance(this.actor);
 
-				if (dataset.rollType === "attack" || dataset.rollType === "bypass") {
-					// Same defensive stance penalty as weapon attacks (see usrItem#roll)
+				if (
+					dataset.rollType === "attack" ||
+					dataset.rollType === "committed" ||
+					dataset.rollType === "bypass"
+				) {
+					let committedMode = null;
+					if (dataset.rollType === "committed") {
+						committedMode = await chooseCommittedStrike(this.actor);
+						if (!committedMode) return null;
+					}
+
 					let flavor = game.i18n.format("USR.SheetUnarmedAttack", {
 						name: unarmedData.name,
 					});
 					let difficultyModifier = 0;
-					if (stance === "defensive") {
-						difficultyModifier -= 1;
-						flavor += ` ${game.i18n.format("USR.StanceTag", {
-							stance: game.i18n.localize("USR.StanceDefensive"),
-						})}`;
+
+					if (committedMode === "lethality") {
+						flavor += ` ${game.i18n.localize("USR.CommittedStrikeLethalityTag")}`;
+					} else if (committedMode === "damage") {
+						flavor += ` ${game.i18n.localize("USR.CommittedStrikeDamageTag")}`;
 					}
+
 					const bypassArmor = dataset.rollType === "bypass";
 					if (bypassArmor) {
 						const targetActor = game.user.targets.first()?.actor ?? null;
@@ -683,17 +768,16 @@ export class usrActorSheet extends HandlebarsApplicationMixin(ActorSheet) {
 						difficulty: 4,
 						difficultyModifier,
 						bypassArmor,
+						committedMode,
 						item: unarmedData,
 					});
 				} else if (dataset.rollType === "defend") {
-					const difficulty = getDefenseDifficulty(stance);
+					const fullDefense = isFullDefense(this.actor);
+					const difficulty = getDefenseDifficulty(fullDefense);
 					let flavor = `${unarmedData.name} (${game.i18n.localize("USR.Defend")})`;
 
-					if (stance) {
-						const stanceLabel = game.i18n.localize(
-							`USR.Stance${stance.charAt(0).toUpperCase() + stance.slice(1)}`,
-						);
-						flavor += ` ${game.i18n.format("USR.StanceTag", { stance: stanceLabel })}`;
+					if (fullDefense) {
+						flavor += ` ${game.i18n.localize("USR.FullDefenseTag")}`;
 					}
 
 					return usrRoll({
@@ -715,12 +799,16 @@ export class usrActorSheet extends HandlebarsApplicationMixin(ActorSheet) {
 				itemId = element.closest(".item")?.dataset.itemId;
 			}
 			const item = itemId ? this.actor.items.get(itemId) : null;
+			const aimRequired = dataset.aimRequired
+				? Number.parseInt(dataset.aimRequired, 10)
+				: 0;
 			await usrRoll({
 				actor: this.actor,
 				item: item,
 				difficulty: Number.parseInt(dataset.rollUsr, 10),
 				trait: dataset.trait ?? "",
 				spec: dataset.spec ?? "",
+				aimRequired: Number.isFinite(aimRequired) ? aimRequired : 0,
 				// data-label can contain an item name and the flavor is rendered as HTML.
 				flavor: foundry.utils.escapeHTML(dataset.label ?? ""),
 			});

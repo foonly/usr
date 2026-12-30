@@ -259,45 +259,6 @@
 		}
 	}
 
-	&.usr-action-selection-dialog {
-		.dialog-content {
-			.form-group {
-				display: flex;
-				flex-direction: column;
-				gap: 0.35rem;
-				margin-bottom: 0;
-
-				label {
-					font-weight: 700;
-					text-transform: uppercase;
-					font-size: var(--usr-font-size-small);
-					color: var(--usr-text-muted);
-				}
-
-				.form-fields {
-					width: 100%;
-					margin: 0;
-				}
-			}
-
-			textarea {
-				min-height: 80px;
-				resize: vertical;
-			}
-
-			.target-group {
-				gap: 0.35rem;
-
-				> label {
-					font-weight: 700;
-					text-transform: uppercase;
-					font-size: var(--usr-font-size-small);
-					color: var(--usr-text-muted);
-				}
-			}
-		}
-	}
-
 	.sheet-tabs {
 		flex: 0;
 		display: flex;

@@ -36,6 +36,126 @@
 		}
 	}
 
+	.combat-status-bar {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.5rem;
+		padding: 0.5rem 0.75rem;
+		margin-top: 0.5rem;
+		border: 1px solid var(--usr-border);
+		border-radius: 8px;
+		background: var(--usr-surface-1);
+
+		.combat-status-info {
+			display: flex;
+			flex-wrap: wrap;
+			align-items: center;
+			gap: 0.5rem;
+		}
+
+		.sheet-position {
+			display: flex;
+			align-items: center;
+			gap: 0.4rem;
+
+			.status-label {
+				color: var(--usr-text-muted);
+				font-weight: 700;
+				text-transform: uppercase;
+				font-size: 0.75rem;
+			}
+
+			.position-dots {
+				display: flex;
+				gap: 3px;
+
+				.dot {
+					width: 10px;
+					height: 10px;
+					border-radius: 2px;
+					border: 1px solid var(--usr-border);
+
+					&.filled {
+						background: var(--usr-accent);
+					}
+
+					&.empty {
+						background: var(--usr-surface-3);
+					}
+				}
+			}
+
+			.position-value {
+				font-weight: 700;
+				font-size: 0.85rem;
+				color: var(--usr-text-strong);
+			}
+		}
+
+		.combat-badge {
+			display: inline-flex;
+			align-items: center;
+			gap: 0.3rem;
+			padding: 2px 6px;
+			border-radius: 4px;
+			font-size: 0.75rem;
+			font-weight: 700;
+
+			&.full-defense {
+				background: rgba(39, 174, 96, 0.2);
+				color: #2ecc71;
+				border: 1px solid rgba(46, 204, 113, 0.4);
+			}
+
+			&.aim-badge {
+				background: rgba(52, 152, 219, 0.2);
+				color: #5dade2;
+				border: 1px solid rgba(93, 173, 226, 0.4);
+
+				.combat-clear-aim {
+					cursor: pointer;
+					opacity: 0.75;
+					margin-left: 2px;
+
+					&:hover {
+						opacity: 1;
+					}
+				}
+			}
+		}
+
+		.combat-quick-actions {
+			display: flex;
+			flex-wrap: wrap;
+			gap: 0.35rem;
+
+			.combat-action-btn {
+				width: auto;
+				padding: 0.25rem 0.5rem;
+				border-radius: 5px;
+				background: var(--usr-surface-3);
+				border: 1px solid var(--usr-border);
+				color: var(--usr-text);
+				font-size: 0.75rem;
+				font-weight: 700;
+				cursor: pointer;
+
+				&:hover {
+					background: var(--usr-surface-hover);
+					border-color: var(--usr-accent);
+				}
+
+				&.active {
+					background: rgba(39, 174, 96, 0.25);
+					border-color: #2ecc71;
+					color: #2ecc71;
+				}
+			}
+		}
+	}
+
 	.combat-weapons {
 		display: flex;
 		flex-direction: column;
@@ -146,10 +266,11 @@
 
 		.card-buttons {
 			display: flex;
+			flex-wrap: wrap;
 			gap: 0.5rem;
 
 			.weapon-roll {
-				flex: 1;
+				flex: 1 1 120px;
 				width: auto;
 			}
 		}

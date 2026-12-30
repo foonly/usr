@@ -83,7 +83,7 @@
 				type="number"
 				name="system.accuracy"
 				value="{{system.accuracy}}"
-				min="1"
+				min="0"
 				max="7"
 			/>
 		</div>
@@ -111,7 +111,18 @@
 		</div>
 		<div class="form-group">
 			<label>{{localize "USR.Reload"}}</label>
-			<input type="number" name="system.reload" value="{{system.reload}}" min="1" />
+			<input type="number" name="system.reload" value="{{system.reload}}" min="0" />
+		</div>
+		<div class="form-group">
+			<label>{{localize "USR.ReloadAmount"}}</label>
+			<input
+				type="number"
+				name="system.reloadAmount"
+				value="{{system.reloadAmount}}"
+				min="0"
+				placeholder="{{localize 'USR.ReloadAmountFull'}}"
+				title="{{localize 'USR.ReloadAmountHint'}}"
+			/>
 		</div>
 		<div class="form-group">
 			<label>{{localize "USR.Burst"}}</label>

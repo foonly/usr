@@ -37,6 +37,12 @@
 					>{{totalDamage}} ({{baseDamage}} + {{bonusDamage}})</span
 				>
 			</div>
+			{{#if committedLabel}}
+			<div class="detail-row committed-strike">
+				<span class="label">{{localize "USR.CommittedStrike"}}:</span>
+				<span class="value">{{committedLabel}}</span>
+			</div>
+			{{/if}}
 			{{#if bypassArmor}}
 			<div class="detail-row armor-bypassed">
 				<span class="label">{{localize "USR.Armor"}}:</span>
