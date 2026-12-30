@@ -10,13 +10,43 @@ export class usrActor extends Actor {
 		const allowed = await super._preCreate(data, options, user);
 		if (allowed === false) return false;
 
-		// Start with a full Blood Pool. Its maximum depends on Fortitude, so it
-		// can't be a schema default.
-		if (foundry.utils.getProperty(data, "system.blood.value") === undefined) {
+		// Start with a full Blood Pool. The schema default is null so we can tell
+		// when no explicit value was supplied at creation time.
+		if (this.system.blood?.value == null) {
 			const fortitude = this.system.traits?.fortitude;
 			if (fortitude) {
 				const maxBlood = 4 + fortitude.value + (fortitude.modifier ?? 0);
 				this.updateSource({ "system.blood.value": maxBlood });
+			}
+		}
+	}
+
+	/** @override */
+	async _preUpdate(changed, options, user) {
+		const allowed = await super._preUpdate(changed, options, user);
+		if (allowed === false) return false;
+
+		// When Fortitude changes and blood.value wasn't explicitly updated, keep a
+		// full Blood Pool at max (e.g. during character creation) and clamp if max drops.
+		if (
+			foundry.utils.hasProperty(changed, "system.traits.fortitude") &&
+			!foundry.utils.hasProperty(changed, "system.blood.value")
+		) {
+			const oldFort = this.system.traits?.fortitude;
+			const nextFort = foundry.utils.mergeObject(
+				foundry.utils.deepClone(oldFort ?? {}),
+				foundry.utils.getProperty(changed, "system.traits.fortitude") ?? {},
+			);
+			const oldMax =
+				4 + (oldFort?.value ?? 1) + (oldFort?.modifier ?? 0);
+			const newMax =
+				4 + (nextFort?.value ?? 1) + (nextFort?.modifier ?? 0);
+			const currentBlood = this.system.blood?.value ?? oldMax;
+
+			if (newMax !== oldMax) {
+				if (currentBlood >= oldMax || currentBlood > newMax) {
+					foundry.utils.setProperty(changed, "system.blood.value", newMax);
+				}
 			}
 		}
 	}
@@ -80,6 +110,9 @@ export class usrActor extends Actor {
 
 		// Blood Pool calculations.
 		const maxBlood = 4 + fortitudeTotal;
+		if (systemData.blood.value == null) {
+			systemData.blood.value = maxBlood;
+		}
 		systemData.blood.max = maxBlood;
 		systemData.blood.shock = systemData.blood.value < maxBlood / 2;
 		systemData.blood.dead = systemData.blood.value <= 0;
