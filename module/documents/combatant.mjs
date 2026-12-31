@@ -68,6 +68,11 @@ export class usrCombatant extends Combatant {
 			difficulty: position,
 			flavor,
 			createMessage: true,
+			rollContext: {
+				kind: "initiative",
+				combatId: this.parent?.id ?? null,
+				combatantId: this.id,
+			},
 		});
 
 		if (!rollResult?.result) {

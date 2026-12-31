@@ -7,6 +7,7 @@ import {
 	getCombatantPosition,
 	getCurrentTargetRef,
 	getDefenseWeapons,
+	isActiveCombat,
 	isFullDefense,
 	isMainActionUsed,
 } from "./combat.mjs";
@@ -132,8 +133,9 @@ export async function usrRoll(input) {
 		Boolean(data.actor && data.item) &&
 		data.skipDamage !== true &&
 		(data.item.type === "melee" || data.item.type === "ranged");
+	const combatActive = isActiveCombat();
 	const attackerCombatant =
-		isCombatAttack && game.combat?.active ? getCombatant(data.actor) : null;
+		isCombatAttack && combatActive ? getCombatant(data.actor) : null;
 	const aimRequired =
 		Number.isFinite(data.aimRequired) && data.aimRequired > 0
 			? data.aimRequired
@@ -143,6 +145,18 @@ export async function usrRoll(input) {
 	let aimContext = null;
 	let attackPositionCost = 0;
 	let consumeMainAction = false;
+
+	// Require a target up front for melee attacks in active combat so we never
+	// spend Main Action, Position, or Aim/Reload on an aborted roll.
+	if (
+		isCombatAttack &&
+		data.item.type === "melee" &&
+		combatActive &&
+		!game.user.targets.first()
+	) {
+		ui.notifications.warn(game.i18n.localize("USR.NotifyNoTarget"));
+		return { roll: null, result: null };
+	}
 
 	if (isCombatAttack && data.item.type === "ranged") {
 		if (aimRequired > 0 && attackerCombatant) {
@@ -186,11 +200,7 @@ export async function usrRoll(input) {
 
 		// Target in Full Defense imposes -1D on incoming ranged attacks.
 		const rangedTargetActor = game.user.targets.first()?.actor ?? null;
-		if (
-			rangedTargetActor &&
-			game.combat?.active &&
-			isFullDefense(rangedTargetActor)
-		) {
+		if (rangedTargetActor && combatActive && isFullDefense(rangedTargetActor)) {
 			extraDifficultyModifier -= 1;
 			extraFlavorTags.push(game.i18n.localize("USR.TargetFullDefenseTag"));
 		}
@@ -356,6 +366,7 @@ export async function usrRoll(input) {
 			customModifier: customMod,
 			bypassArmor: data.bypassArmor === true,
 			committedMode: data.committedMode ?? null,
+			rollContext: data.rollContext ?? null,
 			roundsFired,
 			skipDamage: data.skipDamage === true,
 			skill: data.skill,
@@ -521,7 +532,7 @@ export async function usrRoll(input) {
 							committedMode: data.committedMode ?? null,
 						},
 					);
-				} else if (item.type === "melee" && game.combat?.active) {
+				} else if (item.type === "melee" && combatActive) {
 					ui.notifications.warn(game.i18n.localize("USR.NotifyNoTarget"));
 				}
 
@@ -1042,7 +1053,7 @@ export async function createCombatInteraction(
 	const defenseWeapons = getDefenseWeapons(target);
 
 	const combatant = getCombatant(target);
-	const inCombat = !!game.combat?.active && !!combatant;
+	const inCombat = isActiveCombat() && !!combatant;
 	const committedLabel =
 		committedMode === "lethality"
 			? game.i18n.localize("USR.CommittedStrikeLethalityTag")
@@ -1343,7 +1354,7 @@ export async function handleReroll(message, actor, rollData, chipType) {
 		if (rollData.itemUuid) item = await fromUuid(rollData.itemUuid);
 
 		const isGreen = chipKey === "green";
-		await usrRoll({
+		const rerollResult = await usrRoll({
 			actor,
 			item,
 			trait: rollData.trait,
@@ -1356,6 +1367,7 @@ export async function handleReroll(message, actor, rollData, chipType) {
 			customModifier: rollData.customModifier ?? 0,
 			bypassArmor: rollData.bypassArmor === true,
 			committedMode: rollData.committedMode ?? null,
+			rollContext: rollData.rollContext ?? null,
 			roundsFired: rollData.roundsFired,
 			isReroll: true,
 			skipDamage: rollData.skipDamage === true,
@@ -1364,6 +1376,35 @@ export async function handleReroll(message, actor, rollData, chipType) {
 				chip: game.i18n.localize(isGreen ? "USR.ChipGreen" : "USR.ChipWhite"),
 			})}`,
 		});
+
+		// Sync combatant state if rerolling an Initiative or Aim roll.
+		const ctx = rollData.rollContext;
+		if (ctx && rerollResult?.result) {
+			const combat = ctx.combatId
+				? game.combats.get(ctx.combatId)
+				: game.combat;
+			const combatant = combat?.combatants.get(ctx.combatantId);
+			if (combatant && isActiveCombat(combat)) {
+				if (ctx.kind === "initiative") {
+					await combatant.update({
+						initiative: rerollResult.result.successes ?? 0,
+					});
+				} else if (ctx.kind === "aim") {
+					const base = Number.isFinite(ctx.baseSuccesses)
+						? ctx.baseSuccesses
+						: 0;
+					const totalAim = base + (rerollResult.result.successes ?? 0);
+					await combatant.update({
+						"flags.usr.aim": {
+							successes: totalAim,
+							targetUuid: ctx.targetUuid ?? null,
+							targetName: ctx.targetName ?? "",
+						},
+					});
+				}
+			}
+		}
+
 		return true;
 	} finally {
 		rerollingMessages.delete(message.id);

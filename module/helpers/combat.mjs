@@ -4,6 +4,16 @@ export const DEFAULT_POSITION = 4;
 export const MAX_POSITION = 5;
 
 /**
+ * Whether a combat encounter is both active and started (round > 0).
+ * Using this consistently avoids applying combat rules before Begin Combat.
+ * @param {Combat} [combat]     Defaults to game.combat
+ * @returns {boolean}
+ */
+export function isActiveCombat(combat = game.combat) {
+	return Boolean(combat?.active && combat.started);
+}
+
+/**
  * Find the combatant representing an actor in a combat.
  * Unlinked token actors are matched by their token, so several tokens of the
  * same base actor each resolve to their own combatant.
@@ -174,6 +184,10 @@ export async function performRegainPosition(combatant) {
 		return false;
 	}
 	const current = getCombatantPosition(combatant);
+	if (current >= MAX_POSITION) {
+		ui.notifications.info(game.i18n.localize("USR.NotifyPositionFull"));
+		return false;
+	}
 	const next = Math.min(MAX_POSITION, current + 3);
 	const updates = {
 		"flags.usr.position": next,
@@ -295,7 +309,7 @@ export async function performTacticalSprint(combatant) {
  */
 export async function performAimAction(actor, item, { snap = false } = {}) {
 	if (!actor || !item || item.type !== "ranged") return false;
-	const combatant = game.combat?.active ? getCombatant(actor) : null;
+	const combatant = isActiveCombat() ? getCombatant(actor) : null;
 	const targetRef = getCurrentTargetRef();
 
 	if (snap) {
@@ -350,6 +364,18 @@ export async function performAimAction(actor, item, { snap = false } = {}) {
 		return false;
 	}
 
+	const existing = combatant ? getAimState(combatant) : null;
+	const sameTarget =
+		!existing ||
+		!existing.targetUuid ||
+		!targetRef.uuid ||
+		existing.targetUuid === targetRef.uuid;
+	const baseSuccesses = existing && sameTarget ? existing.successes : 0;
+	const aimTargetUuid =
+		targetRef.uuid ?? (existing && sameTarget ? existing.targetUuid : null);
+	const aimTargetName =
+		targetRef.name || (existing && sameTarget ? existing.targetName : "");
+
 	const label = `${foundry.utils.escapeHTML(item.name)} (${game.i18n.localize("USR.ActionAim")})`;
 	const rollResult = await game.usr.usrRoll({
 		actor,
@@ -359,26 +385,30 @@ export async function performAimAction(actor, item, { snap = false } = {}) {
 		flavor: label,
 		difficulty: 4,
 		skipDamage: true,
+		rollContext: combatant
+			? {
+					kind: "aim",
+					combatId: combatant.parent?.id ?? null,
+					combatantId: combatant.id,
+					baseSuccesses,
+					targetUuid: aimTargetUuid,
+					targetName: aimTargetName,
+				}
+			: null,
 	});
 
 	if (!rollResult?.result) return false;
 
 	if (combatant) {
 		const gained = rollResult.result.successes ?? 0;
-		const existing = getAimState(combatant);
-		const sameTarget =
-			!existing.targetUuid ||
-			!targetRef.uuid ||
-			existing.targetUuid === targetRef.uuid;
-		const baseSuccesses = sameTarget ? existing.successes : 0;
 		const totalAim = baseSuccesses + gained;
 
 		const updates = {
 			"flags.usr.mainActionUsed": true,
 			"flags.usr.aim": {
 				successes: totalAim,
-				targetUuid: targetRef.uuid ?? (sameTarget ? existing.targetUuid : null),
-				targetName: targetRef.name || (sameTarget ? existing.targetName : ""),
+				targetUuid: aimTargetUuid,
+				targetName: aimTargetName,
 			},
 			...buildBreakConcentrationUpdates(combatant, {
 				breakAim: false,
@@ -424,7 +454,7 @@ export async function performReloadAction(actor, item, { quick = false } = {}) {
 		return false;
 	}
 
-	const combatant = game.combat?.active ? getCombatant(actor) : null;
+	const combatant = isActiveCombat() ? getCombatant(actor) : null;
 	if (quick && !combatant) {
 		ui.notifications.warn(game.i18n.localize("USR.NotifyRequiresCombat"));
 		return false;
@@ -520,7 +550,7 @@ export async function performReloadAction(actor, item, { quick = false } = {}) {
  * @returns {Promise<"lethality"|"damage"|null>}
  */
 export async function chooseCommittedStrike(actor) {
-	const combatant = game.combat?.active ? getCombatant(actor) : null;
+	const combatant = isActiveCombat() ? getCombatant(actor) : null;
 	if (combatant && getCombatantPosition(combatant) < 2) {
 		ui.notifications.warn(game.i18n.localize("USR.NotifyNotEnoughPosition"));
 		return null;

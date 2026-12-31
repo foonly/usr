@@ -18,6 +18,7 @@ import {
 	getCombatantPosition,
 	getDefenseDifficulty,
 	getReloadState,
+	isActiveCombat,
 	isFullDefense,
 	MAX_POSITION,
 	performAimAction,
@@ -92,7 +93,7 @@ export class usrActorSheet extends HandlebarsApplicationMixin(ActorSheet) {
 
 	/** @override */
 	async _prepareContext(options) {
-		if (options.isFirstRender && game.combat?.active && getCombatant(this.actor)) {
+		if (options.isFirstRender && isActiveCombat() && getCombatant(this.actor)) {
 			this.tabGroups.primary = "combat";
 		}
 		const context = await super._prepareContext(options);
@@ -240,7 +241,7 @@ export class usrActorSheet extends HandlebarsApplicationMixin(ActorSheet) {
 				}
 			: null;
 
-		const combatant = game.combat?.active ? getCombatant(this.actor) : null;
+		const combatant = isActiveCombat() ? getCombatant(this.actor) : null;
 		let combatStatus = null;
 		if (combatant) {
 			const position = getCombatantPosition(combatant);
@@ -588,7 +589,7 @@ export class usrActorSheet extends HandlebarsApplicationMixin(ActorSheet) {
 
 		on(".combat-toggle-main-action", async (event) => {
 			event.preventDefault();
-			const combatant = game.combat?.active ? getCombatant(this.actor) : null;
+			const combatant = isActiveCombat() ? getCombatant(this.actor) : null;
 			if (combatant) {
 				const current = combatant.getFlag("usr", "mainActionUsed") === true;
 				await combatant.setFlag("usr", "mainActionUsed", !current);
@@ -597,25 +598,25 @@ export class usrActorSheet extends HandlebarsApplicationMixin(ActorSheet) {
 
 		on(".combat-regain-position", async (event) => {
 			event.preventDefault();
-			const combatant = game.combat?.active ? getCombatant(this.actor) : null;
+			const combatant = isActiveCombat() ? getCombatant(this.actor) : null;
 			if (combatant) await performRegainPosition(combatant);
 		});
 
 		on(".combat-full-defense", async (event) => {
 			event.preventDefault();
-			const combatant = game.combat?.active ? getCombatant(this.actor) : null;
+			const combatant = isActiveCombat() ? getCombatant(this.actor) : null;
 			if (combatant) await performFullDefense(combatant);
 		});
 
 		on(".combat-tactical-sprint", async (event) => {
 			event.preventDefault();
-			const combatant = game.combat?.active ? getCombatant(this.actor) : null;
+			const combatant = isActiveCombat() ? getCombatant(this.actor) : null;
 			if (combatant) await performTacticalSprint(combatant);
 		});
 
 		on(".combat-clear-aim", async (event) => {
 			event.preventDefault();
-			const combatant = game.combat?.active ? getCombatant(this.actor) : null;
+			const combatant = isActiveCombat() ? getCombatant(this.actor) : null;
 			if (combatant) {
 				await breakCombatConcentration(combatant, {
 					breakAim: true,

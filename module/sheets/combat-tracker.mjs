@@ -100,6 +100,7 @@ export class usrCombatTracker
 	 * Handle toggling the acted (turn finished) status for a combatant.
 	 */
 	static async #onToggleActed(event, target) {
+		if (!game.user.isGM) return;
 		const combatantId = target.closest(".combatant").dataset.combatantId;
 		const combatant = this.viewed.combatants.get(combatantId);
 		if (!combatant) return;
@@ -124,6 +125,7 @@ export class usrCombatTracker
 	 * @param {HTMLElement} target
 	 */
 	static async #onStartTurn(event, target) {
+		if (!game.user.isGM) return;
 		const combatantId = target.closest(".combatant").dataset.combatantId;
 		const combat = this.viewed;
 		if (!combat) return;
@@ -140,6 +142,7 @@ export class usrCombatTracker
 	 * @param {HTMLElement} target
 	 */
 	static async #onIncreasePosition(event, target) {
+		if (!game.user.isGM) return;
 		const combatantId = target.closest(".combatant").dataset.combatantId;
 		const combatant = this.viewed.combatants.get(combatantId);
 		if (!combatant) return;
@@ -155,6 +158,7 @@ export class usrCombatTracker
 	 * @param {HTMLElement} target
 	 */
 	static async #onDecreasePosition(event, target) {
+		if (!game.user.isGM) return;
 		const combatantId = target.closest(".combatant").dataset.combatantId;
 		const combatant = this.viewed.combatants.get(combatantId);
 		if (!combatant) return;
@@ -170,7 +174,7 @@ export class usrCombatTracker
 	static async #onRegainPosition(event, target) {
 		const combatantId = target.closest(".combatant").dataset.combatantId;
 		const combatant = this.viewed.combatants.get(combatantId);
-		if (!combatant) return;
+		if (!combatant || (!combatant.isOwner && !game.user.isGM)) return;
 		await performRegainPosition(combatant);
 	}
 
@@ -180,7 +184,7 @@ export class usrCombatTracker
 	static async #onFullDefense(event, target) {
 		const combatantId = target.closest(".combatant").dataset.combatantId;
 		const combatant = this.viewed.combatants.get(combatantId);
-		if (!combatant) return;
+		if (!combatant || (!combatant.isOwner && !game.user.isGM)) return;
 		await performFullDefense(combatant);
 	}
 
@@ -190,7 +194,7 @@ export class usrCombatTracker
 	static async #onTacticalSprint(event, target) {
 		const combatantId = target.closest(".combatant").dataset.combatantId;
 		const combatant = this.viewed.combatants.get(combatantId);
-		if (!combatant) return;
+		if (!combatant || (!combatant.isOwner && !game.user.isGM)) return;
 		await performTacticalSprint(combatant);
 	}
 }

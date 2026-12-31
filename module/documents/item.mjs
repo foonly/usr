@@ -4,6 +4,7 @@ import {
 	chooseCommittedStrike,
 	getBypassPenalty,
 	getDefenseDifficulty,
+	isActiveCombat,
 	isFullDefense,
 } from "../helpers/combat.mjs";
 import { messageModeOptions } from "../helpers/chat.mjs";
@@ -68,7 +69,12 @@ export class usrItem extends Item {
 			: oldShots;
 		const currentMag = this.system.magazine ?? oldShots;
 
-		if (!hasExplicitMag) {
+		if (hasExplicitMag) {
+			const explicitMag = foundry.utils.getProperty(changed, "system.magazine");
+			if (Number.isFinite(explicitMag) && explicitMag > newShots) {
+				foundry.utils.setProperty(changed, "system.magazine", newShots);
+			}
+		} else {
 			// Keep magazine matched to shots when editing an unowned template item
 			// or a currently full weapon, and always clamp magazine <= shots.
 			if (foundry.utils.hasProperty(changed, "system.shots")) {
@@ -77,7 +83,7 @@ export class usrItem extends Item {
 				}
 			}
 
-			// Equipping an unloaded ranged weapon outside combat defaults it to loaded.
+			// Equipping an unloaded ranged weapon outside active combat defaults it to loaded.
 			const isEquipping =
 				foundry.utils.getProperty(changed, "system.equipped") === true &&
 				!this.system.equipped;
@@ -86,7 +92,7 @@ export class usrItem extends Item {
 				: (this.system.reload ?? 1);
 			if (
 				isEquipping &&
-				!game.combat?.active &&
+				!isActiveCombat() &&
 				reloadSteps > 0 &&
 				currentMag === 0
 			) {

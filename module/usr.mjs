@@ -25,6 +25,7 @@ import {
 	getCombatantPosition,
 	getDefenseDifficulty,
 	getDefenseWeapons,
+	isActiveCombat,
 } from "./helpers/combat.mjs";
 import { messageModeOptions } from "./helpers/chat.mjs";
 
@@ -324,13 +325,15 @@ Hooks.on("renderChatMessageHTML", (message, html, data) => {
 			const defenseWeapons = getDefenseWeapons(target);
 
 			const combatant = getCombatant(target);
-			const inCombat = !!game.combat?.active && !!combatant;
+			const inCombat = isActiveCombat() && !!combatant;
 			const currentPos = getCombatantPosition(combatant);
 			const fullDefense = combatant?.getFlag("usr", "fullDefense") === true;
 			const acted = combatant?.getFlag("usr", "acted") === true;
 			const mainActionUsed =
 				combatant?.getFlag("usr", "mainActionUsed") === true;
 			const canUseFullDefense = !mainActionUsed && !acted;
+			const canDefend =
+				!inCombat || fullDefense || currentPos >= 1 || canUseFullDefense;
 
 			const committedLabel =
 				attackData.committedMode === "lethality"
@@ -349,6 +352,7 @@ Hooks.on("renderChatMessageHTML", (message, html, data) => {
 					acted,
 					mainActionUsed,
 					canUseFullDefense,
+					canDefend,
 					fullDefense,
 				},
 				defenseWeapons,
@@ -378,7 +382,8 @@ Hooks.on("renderChatMessageHTML", (message, html, data) => {
 						action: "defend",
 						label: "USR.DefensePerform",
 						class: "defend",
-						default: true,
+						disabled: !canDefend,
+						default: canDefend,
 						callback: async (event, button, dialog) => {
 							const formData = new foundry.applications.ux.FormDataExtended(
 								dialog.element.querySelector("form"),
@@ -412,10 +417,14 @@ Hooks.on("renderChatMessageHTML", (message, html, data) => {
 
 							if (itemId === "unarmed") {
 								const difficulty = getDefenseDifficulty(useFullDefense);
+								const unarmedSpec = target.system.traits?.melee?.spec?.find(
+									(s) => s.title.toLowerCase() === "unarmed",
+								);
 
 								rollResult = await game.usr.usrRoll({
 									actor: target,
 									trait: "melee",
+									spec: unarmedSpec?.title ?? "",
 									difficulty: difficulty - 1,
 									flavor: game.i18n.localize("USR.DefenseUnarmed"),
 									skipDamage: true,
@@ -466,6 +475,7 @@ Hooks.on("renderChatMessageHTML", (message, html, data) => {
 						action: "skip",
 						label: "USR.DefenseSkip",
 						class: "skip",
+						default: !canDefend,
 						callback: async (event, button, dialog) => {
 							await resolveInteraction(
 								message,
@@ -614,7 +624,7 @@ async function resolveInteraction(
 /* -------------------------------------------- */
 
 /**
- * Enforce single targeting by releasing other targets, and refresh open actor sheets.
+ * Enforce single targeting by releasing other targets, and refresh combat-tab actor sheets.
  */
 Hooks.on("targetToken", (user, token, targeted) => {
 	if (user.id !== game.user.id) return;
@@ -625,28 +635,45 @@ Hooks.on("targetToken", (user, token, targeted) => {
 		}
 	}
 
-	refreshOpenActorSheets();
+	refreshOpenActorSheets({ combatTabOnly: true });
 });
 
 /**
- * Re-render open actor sheets so combat status (Position, Full Defense, Aim, Reload)
- * stays in sync with the combat tracker.
+ * Re-render matching open actor sheets so combat status (Position, Full Defense,
+ * Aim, Reload, Target) stays in sync without interrupting unrelated sheets.
+ * @param {object} [options]
+ * @param {Actor|null} [options.actor=null]
+ * @param {boolean} [options.combatTabOnly=false]
  */
-function refreshOpenActorSheets() {
+function refreshOpenActorSheets({ actor = null, combatTabOnly = false } = {}) {
 	for (const app of foundry.applications.instances.values()) {
-		if (app instanceof usrActorSheet && app.rendered) {
-			app.render();
-		}
+		if (!(app instanceof usrActorSheet) || !app.rendered) continue;
+		if (actor && app.actor?.uuid !== actor.uuid) continue;
+		if (combatTabOnly && app.tabGroups?.primary !== "combat") continue;
+		app.render();
 	}
 }
 
 /**
- * Draw the position tracker on tokens when in combat.
+ * Trigger a token state redraw for all combatants in a combat encounter
+ * (e.g. when starting or ending combat so Position pips appear/disappear).
+ * @param {Combat|null|undefined} combat
+ */
+function refreshCombatTokens(combat) {
+	if (!combat) return;
+	for (const combatant of combat.combatants) {
+		const token = combatant.token?.object;
+		if (token) token.renderFlags.set({ refreshState: true });
+	}
+}
+
+/**
+ * Draw the position tracker on tokens when in an active, started combat.
  */
 Hooks.on("refreshToken", (token) => {
 	const combatant = token.combatant;
 
-	if (!combatant || !game.combat?.active) {
+	if (!combatant || !isActiveCombat()) {
 		if (token.usrPosition) token.usrPosition.visible = false;
 		return;
 	}
@@ -692,7 +719,7 @@ Hooks.on("refreshToken", (token) => {
 /**
  * Handle combatant updates:
  * 1. Refresh token pips when combatant position changes.
- * 2. Refresh open actor sheets so combat status stays live.
+ * 2. Refresh that combatant's open actor sheet so combat status stays live.
  * 3. When the last active combatant finishes rolling initiative (and no turn is
  *    active yet), have the active GM activate turn 0 automatically.
  */
@@ -701,8 +728,11 @@ Hooks.on("updateCombatant", async (combatant, changed) => {
 		const token = combatant.token?.object;
 		if (token) token.renderFlags.set({ refreshState: true });
 	}
-	if (foundry.utils.hasProperty(changed, "flags.usr") || "initiative" in changed) {
-		refreshOpenActorSheets();
+	if (
+		combatant.actor &&
+		(foundry.utils.hasProperty(changed, "flags.usr") || "initiative" in changed)
+	) {
+		refreshOpenActorSheets({ actor: combatant.actor });
 	}
 
 	if (!("initiative" in changed)) return;
@@ -723,15 +753,34 @@ Hooks.on("updateCombatant", async (combatant, changed) => {
 	}
 });
 
+Hooks.on("createCombatant", (combatant) => {
+	const token = combatant.token?.object;
+	if (token) token.renderFlags.set({ refreshState: true });
+	if (combatant.actor) refreshOpenActorSheets({ actor: combatant.actor });
+});
+
+Hooks.on("deleteCombatant", (combatant) => {
+	const token = combatant.token?.object;
+	if (token) token.renderFlags.set({ refreshState: true });
+	if (combatant.actor) refreshOpenActorSheets({ actor: combatant.actor });
+});
+
+Hooks.on("deleteCombat", (combat) => {
+	refreshCombatTokens(combat);
+	refreshOpenActorSheets();
+});
+
 /**
  * Handle turn changes in combat:
- * 1. Mark the previous combatant as acted (GM only, within the same round).
- * 2. Select and pan to the active combatant's token (GM & owner).
+ * 1. Refresh tokens & sheets when a round starts/advances.
+ * 2. Mark the previous combatant as acted (GM only, when advancing within the same round).
+ * 3. Select and pan to the active combatant's token (GM & owner).
  */
-Hooks.on("updateCombat", async (combat, changed) => {
+Hooks.on("updateCombat", async (combat, changed, options) => {
 	if (!combat.active) return;
 
-	if ("round" in changed || "turn" in changed) {
+	if ("round" in changed) {
+		refreshCombatTokens(combat);
 		refreshOpenActorSheets();
 	}
 
@@ -743,8 +792,14 @@ Hooks.on("updateCombat", async (combat, changed) => {
 	const roundChanged = "round" in changed;
 
 	// 1. Mark previous active combatant's turn as finished (acted) when advancing
-	// within the same round. Never touch mainActionUsed here.
-	if (!roundChanged && activeGM && game.user.id === activeGM.id) {
+	// within the same round. Skip when stepping backwards via Previous Turn.
+	// Never touch mainActionUsed here.
+	if (
+		!roundChanged &&
+		options?.direction !== -1 &&
+		activeGM &&
+		game.user.id === activeGM.id
+	) {
 		const priorTurn = combat.previous?.turn ?? null;
 		const priorCombatantId = combat.previous?.combatantId ?? null;
 		if (

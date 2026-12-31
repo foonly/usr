@@ -16,7 +16,7 @@
             {{localize "USR.DefenseFullDefenseActive"}}
         </div>
         <input type="hidden" name="defenseMode" value="fullDefense">
-        {{else}}
+        {{else if target.canDefend}}
         <div class="button-group action-type">
             <label class="button-label {{#unless target.position}}disabled{{/unless}}">
                 <input type="radio" name="defenseMode" value="reactive" {{#unless target.position}}disabled{{else}}checked{{/unless}}>
@@ -26,6 +26,11 @@
                 <input type="radio" name="defenseMode" value="fullDefense" {{#unless target.canUseFullDefense}}disabled{{else}}{{#unless target.position}}checked{{/unless}}{{/unless}}>
                 <span>{{localize "USR.DefenseFullDefenseOption"}}</span>
             </label>
+        </div>
+        {{else}}
+        <div class="defense-unavailable-banner">
+            <i class="fa-solid fa-ban"></i>
+            {{localize "USR.DefenseUnavailableBanner"}}
         </div>
         {{/if}}
     </section>
