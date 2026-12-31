@@ -1,13 +1,14 @@
 import { usr } from "./config.mjs";
 import {
-	breakCombatConcentration,
 	buildBreakConcentrationUpdates,
+	confirmExtraAttack,
 	getAimState,
 	getCombatant,
 	getCombatantPosition,
 	getCurrentTargetRef,
 	getDefenseWeapons,
 	isFullDefense,
+	isMainActionUsed,
 } from "./combat.mjs";
 import { messageModeOptions } from "./chat.mjs";
 
@@ -122,10 +123,17 @@ export async function usrRoll(input) {
 		return { roll: null, result };
 	}
 
-	// Ammo & Aim checks only run once the roll will actually happen
+	// Ammo, Aim, Main Action & Position checks only run once the roll will actually happen
 	// (not for a missing trait or an incapacitated automatic fail).
-	// Rerolls reuse the rounds fired by the original attack and don't spend ammo again.
-	const isReroll = Number.isFinite(data.roundsFired);
+	// Rerolls reuse the rounds fired by the original attack and don't spend ammo/Position again.
+	const isReroll = data.isReroll === true || Number.isFinite(data.roundsFired);
+	const isCombatAttack =
+		!isReroll &&
+		Boolean(data.actor && data.item) &&
+		data.skipDamage !== true &&
+		(data.item.type === "melee" || data.item.type === "ranged");
+	const attackerCombatant =
+		isCombatAttack && game.combat?.active ? getCombatant(data.actor) : null;
 	const aimRequired =
 		Number.isFinite(data.aimRequired) && data.aimRequired > 0
 			? data.aimRequired
@@ -133,17 +141,10 @@ export async function usrRoll(input) {
 	let extraDifficultyModifier = 0;
 	const extraFlavorTags = [];
 	let aimContext = null;
+	let attackPositionCost = 0;
+	let consumeMainAction = false;
 
-	if (
-		!isReroll &&
-		data.item &&
-		data.item.type === "ranged" &&
-		data.skipDamage !== true
-	) {
-		const attackerCombatant = game.combat?.active
-			? getCombatant(data.actor)
-			: null;
-
+	if (isCombatAttack && data.item.type === "ranged") {
 		if (aimRequired > 0 && attackerCombatant) {
 			const aimState = getAimState(attackerCombatant);
 			const targetRef = getCurrentTargetRef();
@@ -192,6 +193,33 @@ export async function usrRoll(input) {
 		) {
 			extraDifficultyModifier -= 1;
 			extraFlavorTags.push(game.i18n.localize("USR.TargetFullDefenseTag"));
+		}
+	}
+
+	// Main Action & Position cost checks (Extra Attack + Committed Strike) before spending ammo.
+	if (attackerCombatant) {
+		const committedCost =
+			data.item.type === "melee" && data.committedMode ? 2 : 0;
+		let extraAttackCost = 0;
+
+		if (isMainActionUsed(attackerCombatant)) {
+			const extraChoice = await confirmExtraAttack(attackerCombatant, {
+				committedCost,
+			});
+			if (!extraChoice) return { roll: null, result: null };
+			if (extraChoice === "extra") {
+				extraAttackCost = 3;
+				extraFlavorTags.push(game.i18n.localize("USR.ExtraAttackTag"));
+			}
+		} else {
+			consumeMainAction = true;
+		}
+
+		attackPositionCost = committedCost + extraAttackCost;
+		const currentPos = getCombatantPosition(attackerCombatant);
+		if (attackPositionCost > currentPos) {
+			ui.notifications.warn(game.i18n.localize("USR.NotifyNotEnoughPosition"));
+			return { roll: null, result: null };
 		}
 	}
 
@@ -675,14 +703,19 @@ export async function usrRoll(input) {
 		}
 	}
 
-	// Update Aim carryover or break Aim/Reload concentration after an initial attack roll
-	if (
-		!isReroll &&
-		data.actor &&
-		data.item &&
-		data.skipDamage !== true &&
-		game.combat?.active
-	) {
+	// Atomically update Position, Main Action, Aim carryover, and Reload break after an initial attack roll
+	if (attackerCombatant) {
+		const combatantUpdates = {};
+		if (attackPositionCost > 0) {
+			const currentPos = getCombatantPosition(attackerCombatant);
+			combatantUpdates["flags.usr.position"] = Math.max(
+				0,
+				currentPos - attackPositionCost,
+			);
+		}
+		if (consumeMainAction) {
+			combatantUpdates["flags.usr.mainActionUsed"] = true;
+		}
 		if (aimContext) {
 			const carryover = Math.max(0, aimContext.effectiveAim - aimRequired);
 			const nextAim = 1 + carryover;
@@ -692,25 +725,29 @@ export async function usrRoll(input) {
 			const targetName =
 				aimContext.targetRef.name ||
 				(aimContext.sameTarget ? aimContext.aimState.targetName : "");
-			await aimContext.combatant.update({
-				"flags.usr.aim": {
-					successes: nextAim,
-					targetUuid,
-					targetName,
-				},
-				...buildBreakConcentrationUpdates(aimContext.combatant, {
+			combatantUpdates["flags.usr.aim"] = {
+				successes: nextAim,
+				targetUuid,
+				targetName,
+			};
+			Object.assign(
+				combatantUpdates,
+				buildBreakConcentrationUpdates(attackerCombatant, {
 					breakAim: false,
 					breakReload: true,
 				}),
-			});
+			);
 		} else {
-			const attackerCombatant = getCombatant(data.actor);
-			if (attackerCombatant) {
-				await breakCombatConcentration(attackerCombatant, {
+			Object.assign(
+				combatantUpdates,
+				buildBreakConcentrationUpdates(attackerCombatant, {
 					breakAim: true,
 					breakReload: true,
-				});
-			}
+				}),
+			);
+		}
+		if (Object.keys(combatantUpdates).length > 0) {
+			await attackerCombatant.update(combatantUpdates);
 		}
 	}
 
@@ -1320,6 +1357,7 @@ export async function handleReroll(message, actor, rollData, chipType) {
 			bypassArmor: rollData.bypassArmor === true,
 			committedMode: rollData.committedMode ?? null,
 			roundsFired: rollData.roundsFired,
+			isReroll: true,
 			skipDamage: rollData.skipDamage === true,
 			awardUsage: false,
 			flavor: `${rollData.flavor} ${game.i18n.format("USR.RerollFlavor", {

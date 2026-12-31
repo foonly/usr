@@ -110,6 +110,16 @@
 			<input type="number" name="system.shots" value="{{system.shots}}" min="1" />
 		</div>
 		<div class="form-group">
+			<label>{{localize "USR.Magazine"}}</label>
+			<input
+				type="number"
+				name="system.magazine"
+				value="{{system.magazine}}"
+				min="0"
+				max="{{system.shots}}"
+			/>
+		</div>
+		<div class="form-group">
 			<label>{{localize "USR.Reload"}}</label>
 			<input type="number" name="system.reload" value="{{system.reload}}" min="0" />
 		</div>

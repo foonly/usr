@@ -92,6 +92,9 @@ export class usrActorSheet extends HandlebarsApplicationMixin(ActorSheet) {
 
 	/** @override */
 	async _prepareContext(options) {
+		if (options.isFirstRender && game.combat?.active && getCombatant(this.actor)) {
+			this.tabGroups.primary = "combat";
+		}
 		const context = await super._prepareContext(options);
 		const actorData = this.actor.toObject(false);
 		// Add derived data for the sheet
@@ -251,6 +254,7 @@ export class usrActorSheet extends HandlebarsApplicationMixin(ActorSheet) {
 				),
 				fullDefense: combatant.getFlag("usr", "fullDefense") === true,
 				acted: combatant.getFlag("usr", "acted") === true,
+				mainActionUsed: combatant.getFlag("usr", "mainActionUsed") === true,
 				aim,
 				hasAim: aim.successes > 0,
 				reload,
@@ -579,6 +583,15 @@ export class usrActorSheet extends HandlebarsApplicationMixin(ActorSheet) {
 			const item = this.actor.items.get(element.dataset.itemId);
 			if (item) {
 				await item.update({ "system.equipped": !item.system.equipped });
+			}
+		});
+
+		on(".combat-toggle-main-action", async (event) => {
+			event.preventDefault();
+			const combatant = game.combat?.active ? getCombatant(this.actor) : null;
+			if (combatant) {
+				const current = combatant.getFlag("usr", "mainActionUsed") === true;
+				await combatant.setFlag("usr", "mainActionUsed", !current);
 			}
 		});
 

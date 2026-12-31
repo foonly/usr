@@ -20,6 +20,10 @@
 	{{#if inCombat}}
 	<div class="combat-status-bar">
 		<div class="combat-status-info">
+			<span
+				class="main-action-indicator combat-toggle-main-action {{#if combatStatus.mainActionUsed}}used{{else}}available{{/if}}"
+				title="{{localize (ifThen combatStatus.mainActionUsed 'USR.MainActionUsed' 'USR.MainActionAvailable')}}"
+			></span>
 			<div class="sheet-position" title="{{localize 'USR.TrackerPosition' value=combatStatus.position max=5}}">
 				<span class="status-label">{{localize "USR.Position"}}:</span>
 				<div class="position-dots">

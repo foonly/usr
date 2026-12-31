@@ -17,6 +17,7 @@ export class usrCombatant extends Combatant {
 		this.updateSource({
 			"flags.usr.position": DEFAULT_POSITION,
 			"flags.usr.acted": false,
+			"flags.usr.mainActionUsed": false,
 			"flags.usr.fullDefense": false,
 		});
 	}
@@ -50,7 +51,10 @@ export class usrCombatant extends Combatant {
 				},
 				messageModeOptions(),
 			);
-			await this.update({ initiative: 0 });
+			await this.update({
+				initiative: 0,
+				"flags.usr.initPosition": 0,
+			});
 			return this;
 		}
 
@@ -70,7 +74,10 @@ export class usrCombatant extends Combatant {
 			return this;
 		}
 
-		await this.update({ initiative: rollResult.result.successes });
+		await this.update({
+			initiative: rollResult.result.successes,
+			"flags.usr.initPosition": position,
+		});
 		return this;
 	}
 }

@@ -19,6 +19,7 @@ export class usrCombatTracker
 	static DEFAULT_OPTIONS = {
 		actions: {
 			toggleActed: usrCombatTracker.#onToggleActed,
+			toggleMainAction: usrCombatTracker.#onToggleMainAction,
 			startTurn: usrCombatTracker.#onStartTurn,
 			increasePosition: usrCombatTracker.#onIncreasePosition,
 			decreasePosition: usrCombatTracker.#onDecreasePosition,
@@ -72,6 +73,8 @@ export class usrCombatTracker
 					(_, i) => i < position,
 				);
 				t.usrActed = combatant.getFlag("usr", "acted") === true;
+				t.usrMainActionUsed =
+					combatant.getFlag("usr", "mainActionUsed") === true;
 				t.usrFullDefense = combatant.getFlag("usr", "fullDefense") === true;
 				t.usrAim = aim;
 				t.usrHasAim = aim.successes > 0;
@@ -94,7 +97,7 @@ export class usrCombatTracker
 	}
 
 	/**
-	 * Handle toggling the acted status for a combatant.
+	 * Handle toggling the acted (turn finished) status for a combatant.
 	 */
 	static async #onToggleActed(event, target) {
 		const combatantId = target.closest(".combatant").dataset.combatantId;
@@ -102,6 +105,17 @@ export class usrCombatTracker
 		if (!combatant) return;
 		const current = combatant.getFlag("usr", "acted") === true;
 		await combatant.setFlag("usr", "acted", !current);
+	}
+
+	/**
+	 * Handle toggling whether the combatant's Main Action has been used this round.
+	 */
+	static async #onToggleMainAction(event, target) {
+		const combatantId = target.closest(".combatant").dataset.combatantId;
+		const combatant = this.viewed.combatants.get(combatantId);
+		if (!combatant || (!combatant.isOwner && !game.user.isGM)) return;
+		const current = combatant.getFlag("usr", "mainActionUsed") === true;
+		await combatant.setFlag("usr", "mainActionUsed", !current);
 	}
 
 	/**

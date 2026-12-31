@@ -22,8 +22,8 @@
                 <input type="radio" name="defenseMode" value="reactive" {{#unless target.position}}disabled{{else}}checked{{/unless}}>
                 <span>{{localize "USR.DefenseReactiveOption"}}</span>
             </label>
-            <label class="button-label {{#if target.acted}}disabled{{/if}}">
-                <input type="radio" name="defenseMode" value="fullDefense" {{#if target.acted}}disabled{{else}}{{#unless target.position}}checked{{/unless}}{{/if}}>
+            <label class="button-label {{#unless target.canUseFullDefense}}disabled{{/unless}}">
+                <input type="radio" name="defenseMode" value="fullDefense" {{#unless target.canUseFullDefense}}disabled{{else}}{{#unless target.position}}checked{{/unless}}{{/unless}}>
                 <span>{{localize "USR.DefenseFullDefenseOption"}}</span>
             </label>
         </div>

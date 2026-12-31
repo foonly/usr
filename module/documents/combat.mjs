@@ -10,8 +10,11 @@ export class usrCombat extends Combat {
 		const allowed = await super._preUpdate(changed, options, user);
 		if (allowed === false) return false;
 
+		// Whenever a new round starts (including Begin Combat 0 -> 1), keep turn
+		// unset until initiative has been rolled so no combatant is prematurely active.
 		if ("round" in changed && changed.round > this.round) {
 			options.usrRoundAdvanced = true;
+			changed.turn = null;
 		}
 	}
 
@@ -19,13 +22,15 @@ export class usrCombat extends Combat {
 	_onUpdate(changed, options, userId) {
 		super._onUpdate(changed, options, userId);
 
-		// At the start of each new round, clear per-round state (acted, fullDefense,
-		// initiative) while keeping Position, Aim, and Reload progress intact.
+		// At the start of each new round, clear per-round state (acted, mainActionUsed,
+		// fullDefense, initiative) while keeping Position, Aim, and Reload progress intact.
 		if (options.usrRoundAdvanced && game.user.id === userId) {
 			const updates = this.combatants.map((c) => ({
 				_id: c.id,
 				initiative: null,
+				"flags.usr.initPosition": null,
 				"flags.usr.acted": false,
+				"flags.usr.mainActionUsed": false,
 				"flags.usr.fullDefense": false,
 			}));
 			if (updates.length > 0) {
@@ -47,8 +52,8 @@ export class usrCombat extends Combat {
 		const initB = Number.isNumeric(b.initiative) ? Number(b.initiative) : -Infinity;
 		if (initA !== initB) return initB - initA;
 
-		const posA = getCombatantPosition(a);
-		const posB = getCombatantPosition(b);
+		const posA = a.getFlag("usr", "initPosition") ?? getCombatantPosition(a);
+		const posB = b.getFlag("usr", "initPosition") ?? getCombatantPosition(b);
 		if (posA !== posB) return posB - posA;
 
 		const traitA =
@@ -68,9 +73,6 @@ export class usrCombat extends Combat {
 		for (const id of ids) {
 			const combatant = this.combatants.get(id);
 			if (combatant) await combatant.rollInitiative(null, options);
-		}
-		if (options.updateTurn !== false && this.round > 0) {
-			await this.update({ turn: 0 });
 		}
 		return this;
 	}

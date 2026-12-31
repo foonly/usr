@@ -41,6 +41,15 @@ export function getPosition(actor) {
 }
 
 /**
+ * Whether a combatant has already spent their Main Action this round.
+ * @param {Combatant|null|undefined} combatant
+ * @returns {boolean}
+ */
+export function isMainActionUsed(combatant) {
+	return combatant?.getFlag("usr", "mainActionUsed") === true;
+}
+
+/**
  * Whether a combatant (or actor) is currently in Full Defense for this round.
  * @param {Actor|null|undefined} actor
  * @returns {boolean}
@@ -160,11 +169,15 @@ export async function breakCombatConcentration(combatant, options = {}) {
  */
 export async function performRegainPosition(combatant) {
 	if (!combatant) return false;
+	if (isMainActionUsed(combatant)) {
+		ui.notifications.warn(game.i18n.localize("USR.NotifyMainActionUsed"));
+		return false;
+	}
 	const current = getCombatantPosition(combatant);
 	const next = Math.min(MAX_POSITION, current + 3);
 	const updates = {
 		"flags.usr.position": next,
-		"flags.usr.acted": true,
+		"flags.usr.mainActionUsed": true,
 		...buildBreakConcentrationUpdates(combatant, {
 			breakAim: false,
 			breakReload: true,
@@ -191,6 +204,7 @@ export async function performRegainPosition(combatant) {
 
 /**
  * Perform or toggle the Full Defense main action for the rest of the round.
+ * Consumes Main Action (not the combatant's turn) when activated.
  * @param {Combatant} combatant
  * @returns {Promise<boolean>}
  */
@@ -198,11 +212,15 @@ export async function performFullDefense(combatant) {
 	if (!combatant) return false;
 	const current = combatant.getFlag("usr", "fullDefense") === true;
 	const next = !current;
+	if (next && isMainActionUsed(combatant)) {
+		ui.notifications.warn(game.i18n.localize("USR.NotifyMainActionUsed"));
+		return false;
+	}
 	const updates = {
 		"flags.usr.fullDefense": next,
 	};
 	if (next) {
-		updates["flags.usr.acted"] = true;
+		updates["flags.usr.mainActionUsed"] = true;
 		Object.assign(
 			updates,
 			buildBreakConcentrationUpdates(combatant, {
@@ -327,6 +345,11 @@ export async function performAimAction(actor, item, { snap = false } = {}) {
 		return true;
 	}
 
+	if (combatant && isMainActionUsed(combatant)) {
+		ui.notifications.warn(game.i18n.localize("USR.NotifyMainActionUsed"));
+		return false;
+	}
+
 	const label = `${foundry.utils.escapeHTML(item.name)} (${game.i18n.localize("USR.ActionAim")})`;
 	const rollResult = await game.usr.usrRoll({
 		actor,
@@ -351,7 +374,7 @@ export async function performAimAction(actor, item, { snap = false } = {}) {
 		const totalAim = baseSuccesses + gained;
 
 		const updates = {
-			"flags.usr.acted": true,
+			"flags.usr.mainActionUsed": true,
 			"flags.usr.aim": {
 				successes: totalAim,
 				targetUuid: targetRef.uuid ?? (sameTarget ? existing.targetUuid : null),
@@ -422,7 +445,11 @@ export async function performReloadAction(actor, item, { quick = false } = {}) {
 			}
 			combatantUpdates["flags.usr.position"] = currentPos - 2;
 		} else {
-			combatantUpdates["flags.usr.acted"] = true;
+			if (isMainActionUsed(combatant)) {
+				ui.notifications.warn(game.i18n.localize("USR.NotifyMainActionUsed"));
+				return false;
+			}
+			combatantUpdates["flags.usr.mainActionUsed"] = true;
 		}
 
 		// Reloading breaks Aim
@@ -446,7 +473,8 @@ export async function performReloadAction(actor, item, { quick = false } = {}) {
 	const flavorKey = quick ? "USR.ActionQuickReload" : "USR.SheetReloadFlavor";
 
 	if (completed) {
-		const loadLimit = reloadAmount > 0 ? Math.min(needed, reloadAmount) : needed;
+		const loadLimit =
+			combatant && reloadAmount > 0 ? Math.min(needed, reloadAmount) : needed;
 		const actual = Math.min(loadLimit, ammo);
 		await item.update({
 			"system.magazine": magazine + actual,
@@ -487,7 +515,7 @@ export async function performReloadAction(actor, item, { quick = false } = {}) {
 
 /**
  * Prompt the attacker to choose a Committed Strike bonus (2 Position, Melee only).
- * Validates Position when in active combat, and spends 2 Position once chosen.
+ * Position validation and deduction happen atomically when the attack executes in usrRoll.
  * @param {Actor} actor
  * @returns {Promise<"lethality"|"damage"|null>}
  */
@@ -521,24 +549,59 @@ export async function chooseCommittedStrike(actor) {
 		rejectClose: false,
 	});
 
-	if (!choice) return null;
+	return choice || null;
+}
 
-	if (combatant) {
-		const currentPos = getCombatantPosition(combatant);
-		if (currentPos < 2) {
-			ui.notifications.warn(game.i18n.localize("USR.NotifyNotEnoughPosition"));
-			return null;
-		}
-		await combatant.update({
-			"flags.usr.position": currentPos - 2,
-			...buildBreakConcentrationUpdates(combatant, {
-				breakAim: true,
-				breakReload: true,
-			}),
-		});
-	}
+/**
+ * Prompt when attacking after the combatant's Main Action has already been used.
+ * Offers spending 3 Position for an Extra Attack (plus any Committed Strike cost)
+ * or proceeding without Position cost for manual/GM overrides.
+ * @param {Combatant} combatant
+ * @param {object} [options]
+ * @param {number} [options.committedCost=0]
+ * @returns {Promise<"extra"|"free"|null>}
+ */
+export async function confirmExtraAttack(combatant, { committedCost = 0 } = {}) {
+	const currentPos = getCombatantPosition(combatant);
+	const totalCost = 3 + committedCost;
+	const canAfford = currentPos >= totalCost;
 
-	return choice;
+	const promptText =
+		committedCost > 0
+			? game.i18n.format("USR.ExtraAttackPromptCommitted", {
+					total: totalCost,
+					position: currentPos,
+				})
+			: game.i18n.format("USR.ExtraAttackPrompt", {
+					position: currentPos,
+				});
+
+	const { DialogV2 } = foundry.applications.api;
+	const result = await DialogV2.wait({
+		window: { title: game.i18n.localize("USR.ExtraAttackTitle") },
+		content: `<p>${promptText}</p>`,
+		classes: ["usr", "dialog", "extra-attack-dialog"],
+		buttons: [
+			{
+				action: "extra",
+				icon: "fa-solid fa-swords",
+				label: game.i18n.format("USR.ExtraAttackSpend", { cost: totalCost }),
+				disabled: !canAfford,
+				default: canAfford,
+				callback: () => "extra",
+			},
+			{
+				action: "free",
+				icon: "fa-solid fa-check",
+				label: game.i18n.localize("USR.ExtraAttackOverride"),
+				default: !canAfford,
+				callback: () => "free",
+			},
+		],
+		rejectClose: false,
+	});
+
+	return result || null;
 }
 
 /**

@@ -328,6 +328,9 @@ Hooks.on("renderChatMessageHTML", (message, html, data) => {
 			const currentPos = getCombatantPosition(combatant);
 			const fullDefense = combatant?.getFlag("usr", "fullDefense") === true;
 			const acted = combatant?.getFlag("usr", "acted") === true;
+			const mainActionUsed =
+				combatant?.getFlag("usr", "mainActionUsed") === true;
+			const canUseFullDefense = !mainActionUsed && !acted;
 
 			const committedLabel =
 				attackData.committedMode === "lethality"
@@ -344,6 +347,8 @@ Hooks.on("renderChatMessageHTML", (message, html, data) => {
 					inCombat,
 					position: currentPos,
 					acted,
+					mainActionUsed,
+					canUseFullDefense,
 					fullDefense,
 				},
 				defenseWeapons,
@@ -388,9 +393,9 @@ Hooks.on("renderChatMessageHTML", (message, html, data) => {
 							const positionCost = inCombat && !useFullDefense ? 1 : 0;
 
 							if (inCombat) {
-								if (useFullDefense && !fullDefense && acted) {
+								if (useFullDefense && !fullDefense && !canUseFullDefense) {
 									ui.notifications.warn(
-										game.i18n.localize("USR.NotifyAlreadyActed"),
+										game.i18n.localize("USR.NotifyMainActionUsed"),
 									);
 									return false;
 								}
@@ -426,7 +431,8 @@ Hooks.on("renderChatMessageHTML", (message, html, data) => {
 								}
 							}
 
-							// Handle Combatant updates (spend Position, set Full Defense, break Aim/Reload)
+							// Handle Combatant updates (spend Position, set Full Defense + Main Action, break Aim/Reload).
+							// Reactive Full Defense consumes Main Action, NOT the combatant's upcoming turn (acted).
 							if (inCombat && combatant) {
 								const updates = {
 									...buildBreakConcentrationUpdates(combatant, {
@@ -439,7 +445,7 @@ Hooks.on("renderChatMessageHTML", (message, html, data) => {
 								}
 								if (useFullDefense && !fullDefense) {
 									updates["flags.usr.fullDefense"] = true;
-									updates["flags.usr.acted"] = true;
+									updates["flags.usr.mainActionUsed"] = true;
 								}
 								if (Object.keys(updates).length > 0) {
 									await combatant.update(updates);
@@ -687,14 +693,33 @@ Hooks.on("refreshToken", (token) => {
  * Handle combatant updates:
  * 1. Refresh token pips when combatant position changes.
  * 2. Refresh open actor sheets so combat status stays live.
+ * 3. When the last active combatant finishes rolling initiative (and no turn is
+ *    active yet), have the active GM activate turn 0 automatically.
  */
-Hooks.on("updateCombatant", (combatant, changed) => {
+Hooks.on("updateCombatant", async (combatant, changed) => {
 	if (foundry.utils.hasProperty(changed, "flags.usr.position")) {
 		const token = combatant.token?.object;
 		if (token) token.renderFlags.set({ refreshState: true });
 	}
 	if (foundry.utils.hasProperty(changed, "flags.usr") || "initiative" in changed) {
 		refreshOpenActorSheets();
+	}
+
+	if (!("initiative" in changed)) return;
+	const combat = combatant.parent;
+	if (!combat || !combat.active || combat.round <= 0 || combat.turn !== null) {
+		return;
+	}
+	if (!game.users.activeGM?.isSelf) return;
+
+	const activeCombatants = combat.combatants.filter((c) => !c.isDefeated);
+	const allRolled =
+		activeCombatants.length > 0 &&
+		activeCombatants.every(
+			(c) => c.initiative !== null && c.initiative !== undefined,
+		);
+	if (allRolled) {
+		await combat.update({ turn: 0 });
 	}
 });
 
@@ -717,15 +742,21 @@ Hooks.on("updateCombat", async (combat, changed) => {
 	const activeGM = game.users.activeGM;
 	const roundChanged = "round" in changed;
 
-	// 1. Mark previous active combatant as acted (GM only, only within the same round)
+	// 1. Mark previous active combatant's turn as finished (acted) when advancing
+	// within the same round. Never touch mainActionUsed here.
 	if (!roundChanged && activeGM && game.user.id === activeGM.id) {
 		const priorTurn = combat.previous?.turn ?? null;
+		const priorCombatantId = combat.previous?.combatantId ?? null;
 		if (
 			priorTurn !== null &&
 			priorTurn !== undefined &&
+			currentTurn !== null &&
+			currentTurn !== undefined &&
 			priorTurn !== currentTurn
 		) {
-			const priorCombatant = combat.turns[priorTurn];
+			const priorCombatant = priorCombatantId
+				? combat.combatants.get(priorCombatantId)
+				: combat.turns[priorTurn];
 			if (priorCombatant && priorCombatant.getFlag("usr", "acted") !== true) {
 				await priorCombatant.setFlag("usr", "acted", true);
 			}

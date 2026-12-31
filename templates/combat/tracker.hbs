@@ -9,9 +9,12 @@
         <div class="token-name">
             <strong class="name">{{ name }}</strong>
 
-            {{!-- Position Tracker --}}
-            <div class="position-tracker" title="{{localize "USR.TrackerPosition" value=usrPosition max=5}}">
-                <div class="position-dots">
+            {{!-- Main Action & Position Tracker --}}
+            <div class="position-tracker">
+                <span class="main-action-indicator {{#if usrMainActionUsed}}used{{else}}available{{/if}}{{#if (or isOwner @root.user.isGM)}} clickable{{/if}}"
+                      {{#if (or isOwner @root.user.isGM)}}data-action="toggleMainAction"{{/if}}
+                      data-tooltip="{{ifThen usrMainActionUsed 'USR.MainActionUsed' 'USR.MainActionAvailable'}}"></span>
+                <div class="position-dots" title="{{localize "USR.TrackerPosition" value=usrPosition max=5}}">
                     {{#each usrPositionDots}}
                     <div class="dot {{#if this}}filled{{else}}empty{{/if}}"></div>
                     {{/each}}

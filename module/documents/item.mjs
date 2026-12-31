@@ -44,6 +44,55 @@ export class usrItem extends Item {
 		if (img && (!data.img || data.img === this.constructor.DEFAULT_ICON)) {
 			this.updateSource({ img });
 		}
+
+		// Default newly created ranged weapons to loaded (magazine = shots).
+		if (data.type === "ranged" && this.system.magazine == null) {
+			this.updateSource({ "system.magazine": this.system.shots ?? 1 });
+		}
+	}
+
+	/** @override */
+	async _preUpdate(changed, options, user) {
+		const allowed = await super._preUpdate(changed, options, user);
+		if (allowed === false) return false;
+
+		if (this.type !== "ranged") return;
+
+		const hasExplicitMag = foundry.utils.hasProperty(
+			changed,
+			"system.magazine",
+		);
+		const oldShots = this.system.shots ?? 1;
+		const newShots = foundry.utils.hasProperty(changed, "system.shots")
+			? foundry.utils.getProperty(changed, "system.shots")
+			: oldShots;
+		const currentMag = this.system.magazine ?? oldShots;
+
+		if (!hasExplicitMag) {
+			// Keep magazine matched to shots when editing an unowned template item
+			// or a currently full weapon, and always clamp magazine <= shots.
+			if (foundry.utils.hasProperty(changed, "system.shots")) {
+				if (!this.parent || currentMag >= oldShots || currentMag > newShots) {
+					foundry.utils.setProperty(changed, "system.magazine", newShots);
+				}
+			}
+
+			// Equipping an unloaded ranged weapon outside combat defaults it to loaded.
+			const isEquipping =
+				foundry.utils.getProperty(changed, "system.equipped") === true &&
+				!this.system.equipped;
+			const reloadSteps = foundry.utils.hasProperty(changed, "system.reload")
+				? foundry.utils.getProperty(changed, "system.reload")
+				: (this.system.reload ?? 1);
+			if (
+				isEquipping &&
+				!game.combat?.active &&
+				reloadSteps > 0 &&
+				currentMag === 0
+			) {
+				foundry.utils.setProperty(changed, "system.magazine", newShots);
+			}
+		}
 	}
 
 	/**
