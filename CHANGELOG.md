@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.12.0 (2026-12-31)
+
+#### Features
+
+- combat: simplify combat to single-phase Position system with Aim and Reload (3c2222e)
+
+#### Bug Fixes
+
+- combat: refine Main Action tracking, initiative sorting, and ranged loading (b620f70)
+- actor: initialize Blood Pool to max value and sync with Fortitude (66ca2d2)
+
 ## 1.11.0 (2026-12-29)
 
 #### Features
