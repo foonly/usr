@@ -346,3 +346,30 @@ usr.hitLocationRanged = [
 	{ roll: [15, 16, 17, 18], label: "USR.LocationLegsB", area: "legs", lethality: "m" },
 	{ roll: [19, 20], label: "USR.LocationLegsA", area: "legs", lethality: "s" },
 ];
+
+usr.unitScaleLabels = [
+	"USR.UnitScale0",
+	"USR.UnitScale1",
+	"USR.UnitScale2",
+	"USR.UnitScale3",
+	"USR.UnitScale4",
+];
+
+usr.unitStrengthModifier = [0, 0, -1, -2, -3, -4, -10];
+
+usr.unitStrengthConditions = [
+	"USR.UnitCondSteady",
+	"USR.UnitCondSteady",
+	"USR.UnitCondBloodied",
+	"USR.UnitCondBattered",
+	"USR.UnitCondDepleted",
+	"USR.UnitCondShattered",
+	"USR.UnitCondBroken",
+];
+
+usr.unitHazardThreat = {
+	win: { front: 1, exposed: 0, rear: 0 },
+	tie: { front: 2, exposed: 1, rear: 0 },
+	loss: { front: 3, exposed: 2, rear: 0 },
+	rout: { front: 4, exposed: 3, rear: 2 },
+};

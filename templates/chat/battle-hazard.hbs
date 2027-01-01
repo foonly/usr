@@ -1,0 +1,57 @@
+<div class="usr combat-interaction battle-hazard-card">
+	<div class="clash-meta">{{hazardTypeLabel}}</div>
+
+	<div class="interaction-header">
+		<div class="attacker">
+			<img src="{{unit.img}}" title="{{unit.name}}" width="44" height="44" />
+			<span class="name">{{unit.name}}</span>
+			<span class="success-count">{{threat}}</span>
+		</div>
+		<div class="vs">{{localize "USR.CombatVersus"}}</div>
+		<div class="target">
+			<img src="{{target.img}}" title="{{target.name}}" width="44" height="44" />
+			<span class="name">{{target.name}}</span>
+			<span class="success-count">
+				{{#if resolved}}{{defenseSuccesses}}{{else}}?{{/if}}
+			</span>
+		</div>
+	</div>
+
+	<div class="interaction-details">
+		<p><strong>{{item.name}}</strong></p>
+	</div>
+
+	{{#unless resolved}}
+	<div class="interaction-controls">
+		<div class="defense-trigger">
+			<button type="button" class="open-defense-dialog open-hazard-defense">
+				<i class="fa-solid fa-shield-halved"></i> {{localize "USR.BattleHazardDefend"}}
+			</button>
+		</div>
+	</div>
+	{{else}}
+	{{#if defenseRoll}}
+	<div class="usr dice-roll defense-roll">
+		<div class="roll-section-label">{{localize "USR.Defend"}}</div>
+		<div class="dice-result">
+			<div class="dice-formula">{{defenseRoll.formula}}</div>
+			<ol class="dice-rolls">
+				{{#each defenseRoll.dice}}
+				<li class="roll die d10{{#if success}} success{{/if}}">{{value}}</li>
+				{{/each}}
+			</ol>
+			<h4 class="dice-total">{{defenseRoll.total}}</h4>
+		</div>
+	</div>
+	{{/if}}
+	<div class="interaction-status resolved-status">
+		<p class="{{#if (gt netThreat 0)}}status-hit{{else}}status-defended{{/if}}">
+			{{#if (gt netThreat 0)}}
+			<i class="fa-solid fa-burst"></i> {{localize "USR.CombatHit" count=netThreat}}
+			{{else}}
+			<i class="fa-solid fa-shield-check"></i> {{localize "USR.BattleHazardAvoided"}}
+			{{/if}}
+		</p>
+	</div>
+	{{/unless}}
+</div>

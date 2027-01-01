@@ -273,3 +273,61 @@ export class CharacterData extends BaseActorData {
  * Data model for NPCs.
  */
 export class NpcData extends BaseActorData {}
+
+/**
+ * Data model for Mass Combat Units.
+ * Uses the same 1-7 trait shape as characters so core usrRoll handles Unit
+ * Combat and Morale rolls directly.
+ */
+export class UnitData extends foundry.abstract.TypeDataModel {
+	static defineSchema() {
+		const unitTrait = (label) =>
+			new fields.SchemaField({
+				label: new fields.StringField({ initial: label }),
+				value: new fields.NumberField({
+					initial: 4,
+					integer: true,
+					min: 1,
+					max: 7,
+				}),
+				modifier: new fields.NumberField({ initial: 0, integer: true }),
+			});
+
+		return {
+			traits: new fields.SchemaField({
+				combat: unitTrait("USR.UnitTraitCombat"),
+				morale: unitTrait("USR.UnitTraitMorale"),
+			}),
+			scale: new fields.NumberField({
+				initial: 2,
+				integer: true,
+				min: 0,
+				max: 4,
+			}),
+			cohesion: new fields.SchemaField({
+				value: new fields.NumberField({
+					initial: 4,
+					integer: true,
+					min: 0,
+					max: 5,
+				}),
+				max: new fields.NumberField({
+					initial: 5,
+					integer: true,
+					min: 5,
+					max: 5,
+				}),
+			}),
+			casualties: new fields.NumberField({
+				initial: 0,
+				integer: true,
+				min: 0,
+				max: 6,
+			}),
+			wavering: new fields.BooleanField({ initial: false }),
+			routed: new fields.BooleanField({ initial: false }),
+			tags: new fields.StringField({ initial: "" }),
+			notes: new fields.HTMLField({ initial: "" }),
+		};
+	}
+}

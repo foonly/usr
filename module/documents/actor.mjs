@@ -10,6 +10,25 @@ export class usrActor extends Actor {
 		const allowed = await super._preCreate(data, options, user);
 		if (allowed === false) return false;
 
+		if (this.type === "unit") {
+			const defaultUnitIcon = "systems/usr/assets/icons/unit.svg";
+			const updates = {};
+			if (!data.img || data.img === this.constructor.DEFAULT_ICON) {
+				updates.img = defaultUnitIcon;
+			}
+			const tokenSrc = foundry.utils.getProperty(
+				data,
+				"prototypeToken.texture.src",
+			);
+			if (!tokenSrc || tokenSrc === CONST.DEFAULT_TOKEN) {
+				updates["prototypeToken.texture.src"] = defaultUnitIcon;
+			}
+			if (Object.keys(updates).length > 0) {
+				this.updateSource(updates);
+			}
+			return;
+		}
+
 		// Start with a full Blood Pool. The schema default is null so we can tell
 		// when no explicit value was supplied at creation time.
 		if (this.system.blood?.value == null) {
@@ -25,6 +44,8 @@ export class usrActor extends Actor {
 	async _preUpdate(changed, options, user) {
 		const allowed = await super._preUpdate(changed, options, user);
 		if (allowed === false) return false;
+
+		if (this.type === "unit") return;
 
 		// When Fortitude changes and blood.value wasn't explicitly updated, keep a
 		// full Blood Pool at max (e.g. during character creation) and clamp if max drops.
@@ -63,6 +84,11 @@ export class usrActor extends Actor {
 	prepareDerivedData() {
 		const systemData = this.system;
 		if (!systemData.traits) return;
+
+		if (this.type === "unit") {
+			this._prepareUnitDerivedData();
+			return;
+		}
 
 		const incapacitatedShort = game.i18n.localize("USR.IncapacitatedShort");
 		// Damage calculations.
@@ -193,6 +219,59 @@ export class usrActor extends Actor {
 			modifier,
 			modifierText,
 			resistance,
+			monitor,
+		};
+	}
+
+	/**
+	 * Prepare derived data for Mass Combat Units (6-box Strength track,
+	 * Cohesion bounds, condition labels, and parsed tags).
+	 */
+	_prepareUnitDerivedData() {
+		const systemData = this.system;
+		const casualties = Math.clamp(systemData.casualties ?? 0, 0, 6);
+		const penalty = usr.unitStrengthModifier[casualties] ?? -10;
+		const brokenShort = game.i18n.localize("USR.UnitBrokenShort");
+
+		let modifierText = penalty.toString();
+		if (penalty < -9) {
+			modifierText = brokenShort;
+		} else if (penalty >= 0) {
+			modifierText = game.i18n.localize("USR.None");
+		}
+
+		const monitor = [];
+		for (let i = 1; i <= 6; i++) {
+			const boxMod = usr.unitStrengthModifier[i] ?? -10;
+			monitor.push({
+				index: i,
+				filled: i <= casualties,
+				isThreshold: i === 3 || i === 5,
+				modifier:
+					boxMod < -9 ? brokenShort : boxMod === 0 ? "" : boxMod.toString(),
+			});
+		}
+
+		systemData.strength = {
+			value: 6 - casualties,
+			max: 6,
+		};
+		systemData.condition = game.i18n.localize(
+			usr.unitStrengthConditions[casualties] ?? "USR.UnitCondBroken",
+		);
+		systemData.scaleLabel = game.i18n.localize(
+			usr.unitScaleLabels[Math.clamp(systemData.scale ?? 2, 0, 4)] ??
+				"USR.UnitScale2",
+		);
+		systemData.tagList = (systemData.tags ?? "")
+			.split(",")
+			.map((t) => t.trim())
+			.filter(Boolean);
+		systemData.broken = casualties >= 6;
+		systemData.damage = {
+			damage: casualties,
+			modifier: penalty,
+			modifierText,
 			monitor,
 		};
 	}

@@ -1,0 +1,58 @@
+<div class="usr unit-clash-setup">
+	<div class="form-group">
+		<label>{{localize "USR.UnitOpposingUnit"}}</label>
+		<select name="targetUuid">
+			{{#each opponents}}
+			<option value="{{uuid}}" {{#if (eq uuid ../selectedUuid)}}selected{{/if}}>{{name}} ({{scaleLabel}})</option>
+			{{/each}}
+		</select>
+	</div>
+
+	<div class="scale-diff-preview"></div>
+
+	<div class="form-group">
+		<label>{{localize "USR.UnitEngagementType"}}</label>
+		<select name="engagement">
+			<option value="close" selected>{{localize "USR.UnitEngagementClose"}}</option>
+			<option value="skirmish">{{localize "USR.UnitEngagementSkirmish"}}</option>
+		</select>
+	</div>
+
+	<div class="clash-sides-grid">
+		<div class="clash-side">
+			<h4>{{unitA.name}}</h4>
+			<div class="form-group">
+				<label>{{localize "USR.UnitOrder"}}</label>
+				<select name="orderA">
+					<option value="engage" selected>{{localize "USR.UnitOrderEngage"}}</option>
+					<option value="hold">{{localize "USR.UnitOrderHoldDesc"}}</option>
+					<option value="press" {{#unless unitA.canPress}}disabled{{/unless}}>{{localize "USR.UnitOrderPressDesc"}}</option>
+				</select>
+			</div>
+			<div class="form-group">
+				<label>{{localize "USR.UnitSituationalMod"}}</label>
+				<select name="modA">
+					{{selectOptions modOptions selected="0"}}
+				</select>
+			</div>
+		</div>
+
+		<div class="clash-side">
+			<h4>{{localize "USR.UnitOpposingSide"}}</h4>
+			<div class="form-group">
+				<label>{{localize "USR.UnitOrder"}}</label>
+				<select name="orderB">
+					<option value="engage" selected>{{localize "USR.UnitOrderEngage"}}</option>
+					<option value="hold">{{localize "USR.UnitOrderHoldDesc"}}</option>
+					<option value="press" {{#unless unitB.canPress}}disabled{{/unless}}>{{localize "USR.UnitOrderPressDesc"}}</option>
+				</select>
+			</div>
+			<div class="form-group">
+				<label>{{localize "USR.UnitSituationalMod"}}</label>
+				<select name="modB">
+					{{selectOptions modOptions selected="0"}}
+				</select>
+			</div>
+		</div>
+	</div>
+</div>

@@ -18,5 +18,9 @@ export const preloadHandlebarsTemplates = async function () {
 		"systems/usr/templates/helpers/damage-roll.hbs",
 		"systems/usr/templates/helpers/burst-damage-roll.hbs",
 		"systems/usr/templates/helpers/trauma-roll.hbs",
+
+		// Mass combat templates
+		"systems/usr/templates/chat/unit-clash.hbs",
+		"systems/usr/templates/chat/battle-hazard.hbs",
 	]);
 };

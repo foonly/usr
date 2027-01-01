@@ -19,7 +19,8 @@
 	"documentTypes": {
 		"Actor": {
 			"character": {},
-			"npc": {}
+			"npc": {},
+			"unit": {}
 		},
 		"Item": {
 			"item": {},

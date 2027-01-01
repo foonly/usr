@@ -9,11 +9,18 @@ import { usrCombatant } from "./documents/combatant.mjs";
 import { usrActorSheet } from "./sheets/actor-sheet.mjs";
 import { usrItemSheet } from "./sheets/item-sheet.mjs";
 import { usrCombatTracker } from "./sheets/combat-tracker.mjs";
+import { usrUnitSheet } from "./sheets/unit-sheet.mjs";
 // Import helper/utility classes and constants.
 import { preloadHandlebarsTemplates } from "./helpers/templates.mjs";
 import { usr } from "./helpers/config.mjs";
 import { usrRoll, rollDamage, handleReroll } from "./helpers/roll.mjs";
 import { applyIncomingDamage } from "./helpers/damage.mjs";
+import {
+	applyHazardResolution,
+	applyUnitClashResults,
+	openHazardDefenseDialog,
+	rollUnitMorale,
+} from "./helpers/mass-combat.mjs";
 import {
 	MIGRATION_VERSION,
 	migrateWorld,
@@ -52,6 +59,7 @@ Hooks.once("init", async function () {
 	CONFIG.Actor.dataModels = {
 		character: models.CharacterData,
 		npc: models.NpcData,
+		unit: models.UnitData,
 	};
 	CONFIG.Item.dataModels = {
 		item: models.ItemData,
@@ -86,6 +94,11 @@ Hooks.once("init", async function () {
 		foundry.applications.sheets.ActorSheet,
 	);
 	foundry.documents.collections.Actors.registerSheet("usr", usrActorSheet, {
+		types: ["character", "npc"],
+		makeDefault: true,
+	});
+	foundry.documents.collections.Actors.registerSheet("usr", usrUnitSheet, {
+		types: ["unit"],
 		makeDefault: true,
 	});
 	foundry.documents.collections.Items.unregisterSheet(
@@ -142,6 +155,8 @@ Hooks.once("ready", async function () {
 
 		if (request.type === "resolveInteraction") {
 			await applyInteractionResolution(message, request.defenseRoll);
+		} else if (request.type === "resolveHazard") {
+			await applyHazardResolution(message, request.defenseRoll);
 		} else if (
 			request.type === "markRerolled" &&
 			message.getFlag("usr", "rollData")
@@ -296,6 +311,63 @@ Hooks.on("renderChatMessageHTML", (message, html, data) => {
 			bindApply(".apply-resist", false);
 			bindApply(".apply-resist-red", true);
 		}
+	}
+
+	// Handle Unit Clash chat cards
+	const clashCard = html.querySelector(".unit-clash-card");
+	if (clashCard) {
+		const clashData = message.getFlag("usr", "clashData");
+		const applyBtn = clashCard.querySelector(".clash-apply-btn");
+		if (applyBtn) {
+			if (!game.user.isGM || clashData?.applied) {
+				applyBtn.remove();
+			} else {
+				applyBtn.addEventListener("click", async (event) => {
+					event.preventDefault();
+					applyBtn.disabled = true;
+					await applyUnitClashResults(message);
+				});
+			}
+		}
+
+		for (const moraleBtn of clashCard.querySelectorAll(".clash-morale-btn")) {
+			if (!game.user.isGM) {
+				moraleBtn.remove();
+			} else {
+				moraleBtn.addEventListener("click", async (event) => {
+					event.preventDefault();
+					const doc = fromUuidSync(moraleBtn.dataset.unitUuid);
+					const unit = doc?.actor ?? doc;
+					if (unit?.type === "unit") {
+						moraleBtn.disabled = true;
+						await rollUnitMorale(unit, {
+							reason: game.i18n.localize("USR.UnitClash"),
+						});
+					}
+				});
+			}
+		}
+		return;
+	}
+
+	// Handle Battle Hazard chat cards
+	const hazardCard = html.querySelector(".battle-hazard-card");
+	if (hazardCard) {
+		const hazardData = message.getFlag("usr", "hazardData");
+		const hazardBtn = hazardCard.querySelector(".open-hazard-defense");
+		if (hazardBtn && hazardData && !hazardData.resolved) {
+			const targetDoc = fromUuidSync(hazardData.target?.uuid);
+			const targetActor = targetDoc?.actor ?? targetDoc;
+			if (!targetActor || (!targetActor.isOwner && !game.user.isGM)) {
+				hazardBtn.style.display = "none";
+			} else {
+				hazardBtn.addEventListener("click", async (event) => {
+					event.preventDefault();
+					await openHazardDefenseDialog(message, hazardData);
+				});
+			}
+		}
+		return;
 	}
 
 	const interaction = html.querySelector(".combat-interaction");

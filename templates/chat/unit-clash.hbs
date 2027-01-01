@@ -1,0 +1,90 @@
+<div class="usr combat-interaction unit-clash-card">
+	<div class="clash-meta">{{engagementLabel}}</div>
+
+	<div class="interaction-header">
+		<div class="attacker">
+			<img src="{{unitA.img}}" title="{{unitA.name}}" width="44" height="44" />
+			<span class="name">{{unitA.name}}</span>
+			<span class="unit-order-tag">{{unitA.orderLabel}}</span>
+			<span class="success-count">{{unitA.successes}}</span>
+		</div>
+		<div class="vs">{{localize "USR.CombatVersus"}}</div>
+		<div class="target">
+			<img src="{{unitB.img}}" title="{{unitB.name}}" width="44" height="44" />
+			<span class="name">{{unitB.name}}</span>
+			<span class="unit-order-tag">{{unitB.orderLabel}}</span>
+			<span class="success-count">{{unitB.successes}}</span>
+		</div>
+	</div>
+
+	<div class="clash-rolls-grid">
+		<div class="usr dice-roll">
+			<div class="dice-result">
+				<div class="dice-formula">{{unitA.roll.formula}}</div>
+				<ol class="dice-rolls">
+					{{#each unitA.roll.dice}}
+					<li class="roll die d10{{#if success}} success{{/if}}">{{value}}</li>
+					{{/each}}
+				</ol>
+			</div>
+		</div>
+		<div class="usr dice-roll">
+			<div class="dice-result">
+				<div class="dice-formula">{{unitB.roll.formula}}</div>
+				<ol class="dice-rolls">
+					{{#each unitB.roll.dice}}
+					<li class="roll die d10{{#if success}} success{{/if}}">{{value}}</li>
+					{{/each}}
+				</ol>
+			</div>
+		</div>
+	</div>
+
+	<div class="clash-outcome-summary">
+		{{#if (eq winner "a")}}
+		<p class="clash-winner">{{localize "USR.UnitClashWinner" name=unitA.name net=netSuccesses}}</p>
+		{{else if (eq winner "b")}}
+		<p class="clash-winner">{{localize "USR.UnitClashWinner" name=unitB.name net=netSuccesses}}</p>
+		{{else}}
+		<p class="clash-tie">{{localize "USR.UnitClashTie"}}</p>
+		{{/if}}
+
+		<div class="clash-effects">
+			{{#if (or unitA.casualtiesTaken unitA.cohesionLost)}}
+			<div class="clash-effect-row">
+				<strong>{{unitA.name}}:</strong>
+				{{#if unitA.casualtiesTaken}}<span>+{{unitA.casualtiesTaken}} {{localize "USR.UnitCasualtiesShort"}}</span>{{/if}}
+				{{#if unitA.cohesionLost}}<span>-{{unitA.cohesionLost}} {{localize "USR.UnitCohesion"}}</span>{{/if}}
+			</div>
+			{{/if}}
+			{{#if (or unitB.casualtiesTaken unitB.cohesionLost)}}
+			<div class="clash-effect-row">
+				<strong>{{unitB.name}}:</strong>
+				{{#if unitB.casualtiesTaken}}<span>+{{unitB.casualtiesTaken}} {{localize "USR.UnitCasualtiesShort"}}</span>{{/if}}
+				{{#if unitB.cohesionLost}}<span>-{{unitB.cohesionLost}} {{localize "USR.UnitCohesion"}}</span>{{/if}}
+			</div>
+			{{/if}}
+		</div>
+	</div>
+
+	<div class="clash-card-buttons">
+		{{#unless applied}}
+		<button type="button" class="clash-apply-btn">
+			<i class="fa-solid fa-check"></i> {{localize "USR.UnitClashApply"}}
+		</button>
+		{{else}}
+		<div class="clash-applied-note"><i class="fa-solid fa-check-double"></i> {{localize "USR.UnitClashApplied"}}</div>
+		{{/unless}}
+
+		{{#if unitA.needsMorale}}
+		<button type="button" class="clash-morale-btn" data-unit-uuid="{{unitA.uuid}}">
+			<i class="fa-solid fa-flag"></i> {{localize "USR.UnitMoraleFor" name=unitA.name}}
+		</button>
+		{{/if}}
+		{{#if unitB.needsMorale}}
+		<button type="button" class="clash-morale-btn" data-unit-uuid="{{unitB.uuid}}">
+			<i class="fa-solid fa-flag"></i> {{localize "USR.UnitMoraleFor" name=unitB.name}}
+		</button>
+		{{/if}}
+	</div>
+</div>

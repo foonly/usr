@@ -1,0 +1,54 @@
+<div class="usr battle-hazard-setup">
+	<div class="form-group">
+		<label>{{localize "USR.Target"}}</label>
+		<select name="targetUuid">
+			{{#each targets}}
+			<option value="{{uuid}}" {{#if (eq uuid ../selectedTargetUuid)}}selected{{/if}}>{{name}}</option>
+			{{/each}}
+		</select>
+	</div>
+
+	<div class="form-group">
+		<label>{{localize "USR.UnitTypicalWeapon"}}</label>
+		<select name="weaponId">
+			{{#each weapons}}
+			<option value="{{id}}" {{#if (eq id ../selectedWeaponId)}}selected{{/if}}>{{name}} (Dmg {{damage}})</option>
+			{{/each}}
+			<option value="generic-melee" {{#if (eq selectedWeaponId "generic-melee")}}selected{{/if}}>{{localize "USR.UnitGenericMeleeWeapon"}}</option>
+			<option value="generic-ranged">{{localize "USR.UnitGenericRangedWeapon"}}</option>
+		</select>
+	</div>
+
+	<div class="form-group">
+		<label>{{localize "USR.BattleHazardType"}}</label>
+		<select name="hazardType">
+			<option value="melee" {{#if (eq initialType "melee")}}selected{{/if}}>{{localize "USR.BattleHazardTypeMelee"}}</option>
+			<option value="ranged" {{#if (eq initialType "ranged")}}selected{{/if}}>{{localize "USR.BattleHazardTypeRanged"}}</option>
+		</select>
+	</div>
+
+	<div class="hazard-preset-grid">
+		<div class="form-group">
+			<label>{{localize "USR.BattleHazardOutcome"}}</label>
+			<select name="outcome">
+				<option value="win">{{localize "USR.BattleOutcomeWin"}}</option>
+				<option value="tie" selected>{{localize "USR.BattleOutcomeTie"}}</option>
+				<option value="loss">{{localize "USR.BattleOutcomeLoss"}}</option>
+				<option value="rout">{{localize "USR.BattleOutcomeRout"}}</option>
+			</select>
+		</div>
+		<div class="form-group">
+			<label>{{localize "USR.BattleHazardExposure"}}</label>
+			<select name="exposure">
+				<option value="front" selected>{{localize "USR.ExposureFront"}}</option>
+				<option value="exposed">{{localize "USR.ExposureExposed"}}</option>
+				<option value="rear">{{localize "USR.ExposureRear"}}</option>
+			</select>
+		</div>
+	</div>
+
+	<div class="form-group">
+		<label>{{localize "USR.BattleHazardThreat"}}</label>
+		<input type="number" name="threat" value="2" min="1" max="6" />
+	</div>
+</div>

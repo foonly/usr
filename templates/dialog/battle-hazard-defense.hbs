@@ -1,0 +1,40 @@
+<div class="usr defense-dialog-content">
+	<div class="dialog-header">
+		<p><strong>{{unitName}}</strong> — <strong>{{weaponName}}</strong></p>
+		<p>{{localize "USR.BattleHazardThreat"}}: <span class="success-count">{{threat}}</span></p>
+	</div>
+
+	{{#if isMeleeHazard}}
+	<section class="dialog-section">
+		<header class="section-header">{{localize "USR.DefenseDefendWith"}}</header>
+		<div class="select-wrapper">
+			<select name="defenseItem" class="defense-item">
+				{{#each defenseWeapons}}
+				<option value="{{id}}">{{localize "USR.DefenseWeaponOption" name=name bonus=defenseBonus}}</option>
+				{{/each}}
+			</select>
+		</div>
+	</section>
+	{{else}}
+	<section class="dialog-section">
+		<header class="section-header">{{localize "USR.BattleHazardAvoidWith"}}</header>
+		<div class="button-group">
+			<label class="button-label">
+				<input type="radio" name="avoidTrait" value="mobility" checked />
+				<span>{{localize "USR.TraitMobility"}}</span>
+			</label>
+			<label class="button-label">
+				<input type="radio" name="avoidTrait" value="awareness" />
+				<span>{{localize "USR.TraitAwareness"}}</span>
+			</label>
+		</div>
+	</section>
+	{{/if}}
+
+	<section class="dialog-section">
+		<label class="hazard-cover-option">
+			<input type="checkbox" name="coverBonus" value="1" />
+			<span>{{#if isMeleeHazard}}{{localize "USR.BattleHazardHeadDown"}}{{else}}{{localize "USR.BattleHazardCoverBonus"}}{{/if}}</span>
+		</label>
+	</section>
+</div>
