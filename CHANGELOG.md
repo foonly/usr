@@ -1,5 +1,15 @@
 # Changelog
 
+### 1.12.1 (2027-01-01)
+
+#### Bug Fixes
+
+- combat: resolve combat audit bugs and lifecycle edge cases (5a5afc9)
+
+#### Documentation
+
+- combat: add mass combat rules (42bb2b4)
+
 ## 1.12.0 (2026-12-31)
 
 #### Features
