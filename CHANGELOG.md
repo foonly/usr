@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.13.0 (2027-01-01)
+
+#### Features
+
+- unit: add mass combat support (bc02bc9)
+
 ### 1.12.1 (2027-01-01)
 
 #### Bug Fixes
